@@ -1433,7 +1433,8 @@ describe("PackageCard", function () {
           expect(card.refs.updateButton.disabled).toBe(false);
           expect(lumine.notifications.addError).toHaveBeenCalledOnceWith("Package update failed", {
             dismissable: true,
-            detail: `${error.message}\n\n${error.stack}`,
+            detail: error.message,
+            stack: error.stack,
           });
           expect(lumine.notifications.addSuccess).not.toHaveBeenCalled();
         } finally {

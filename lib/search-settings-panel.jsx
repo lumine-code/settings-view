@@ -110,7 +110,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
               <button
                 ref="clearButton"
                 type="button"
-                className="btn btn-default icon icon-x search-settings-clear"
+                className="btn btn-default icon-button icon-button-no-scale icon icon-x search-settings-clear"
                 aria-label="Clear settings search"
                 title="Clear search"
               />

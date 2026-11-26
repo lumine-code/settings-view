@@ -178,7 +178,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
                       />
                       <button
                         ref="lightUiThemeSettings"
-                        className="btn icon icon-gear active-theme-settings light-ui-theme-settings"
+                        type="button"
+                        className="btn icon-button icon icon-gear active-theme-settings light-ui-theme-settings"
+                        aria-label="Light UI theme settings"
                         onclick={this.didClickThemeSettings.bind(this, "lightUiMenu")}
                       />
                     </div>
@@ -195,7 +197,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
                       />
                       <button
                         ref="lightSyntaxThemeSettings"
-                        className="btn icon icon-gear active-theme-settings light-syntax-theme-settings"
+                        type="button"
+                        className="btn icon-button icon icon-gear active-theme-settings light-syntax-theme-settings"
+                        aria-label="Light syntax theme settings"
                         onclick={this.didClickThemeSettings.bind(this, "lightSyntaxMenu")}
                       />
                     </div>
@@ -231,7 +235,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
                       />
                       <button
                         ref="darkUiThemeSettings"
-                        className="btn icon icon-gear active-theme-settings dark-ui-theme-settings"
+                        type="button"
+                        className="btn icon-button icon icon-gear active-theme-settings dark-ui-theme-settings"
+                        aria-label="Dark UI theme settings"
                         onclick={this.didClickThemeSettings.bind(this, "darkUiMenu")}
                       />
                     </div>
@@ -248,7 +254,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
                       />
                       <button
                         ref="darkSyntaxThemeSettings"
-                        className="btn icon icon-gear active-theme-settings dark-syntax-theme-settings"
+                        type="button"
+                        className="btn icon-button icon icon-gear active-theme-settings dark-syntax-theme-settings"
+                        aria-label="Dark syntax theme settings"
                         onclick={this.didClickThemeSettings.bind(this, "darkSyntaxMenu")}
                       />
                     </div>
@@ -268,7 +276,8 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
               </span>
               <button
                 type="button"
-                className="icon-sync section-heading-refresh"
+                className="icon-button icon icon-sync section-heading-refresh"
+                aria-label="Refresh installed themes"
                 title="Refresh list"
                 onclick={() => this.loadPackages()}
               />

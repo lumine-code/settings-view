@@ -38,7 +38,8 @@ module.exports = class UpdatesPanel {
               </span>
               <button
                 type="button"
-                className="icon-sync section-heading-refresh"
+                className="icon-button icon icon-sync section-heading-refresh"
+                aria-label="Check for updates"
                 title="Check for updates"
                 onclick={() => this.loadUpdates()}
               />

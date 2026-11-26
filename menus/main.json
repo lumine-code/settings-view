@@ -118,7 +118,7 @@
     }
   ],
   "context-menu": {
-    "status-bar-tile.settings-icon": {
+    "button.settings-icon": {
       "commandTarget": "focus",
       "groupOrder": ["navigation", "packages", "extensions"],
       "items": [

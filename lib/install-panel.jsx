@@ -166,7 +166,8 @@ module.exports = class InstallPanel {
                 </div>
                 <button
                   ref="addCatalogButton"
-                  className="btn icon icon-plus catalog-source-button"
+                  type="button"
+                  className="btn icon-button icon icon-plus catalog-source-button"
                   aria-label="Add catalog"
                   onclick={this.didClickAddCatalog.bind(this)}
                 />
@@ -205,7 +206,9 @@ module.exports = class InstallPanel {
               >
                 <button
                   ref="catalogSourceErrorClose"
-                  className="close icon icon-x"
+                  type="button"
+                  className="close icon-button icon-button-no-scale icon icon-x"
+                  aria-label="Dismiss catalog error"
                   onclick={() => this.hideCatalogSourceError()}
                 />
                 <span ref="catalogSourceErrorMessage" />
@@ -613,7 +616,7 @@ module.exports = class InstallPanel {
         this.catalogFetchNotifications.push(
           lumine.notifications.addWarning(
             `${result.errors.length} catalog source(s) failed to load.`,
-            { dismissable: true, detail },
+            { dismissable: true, detail, detailCollapsed: result.errors.length > 1 },
           ),
         );
       }
@@ -965,7 +968,9 @@ module.exports = class InstallPanel {
       );
 
       const removeButton = document.createElement("button");
-      removeButton.className = "btn icon icon-x catalog-source-button";
+      removeButton.type = "button";
+      removeButton.className =
+        "btn icon-button icon-button-no-scale icon icon-x catalog-source-button";
       removeButton.setAttribute("aria-label", "Remove catalog");
       removeButton.onclick = () => this.removeCatalogSource(index);
       this.sourceDisposables.add(lumine.tooltips.add(removeButton, { title: "Remove catalog" }));

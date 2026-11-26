@@ -132,7 +132,8 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
               </span>
               <button
                 type="button"
-                className="icon-sync section-heading-refresh"
+                className="icon-button icon icon-sync section-heading-refresh"
+                aria-label="Refresh installed packages"
                 title="Refresh list"
                 onclick={() => this.loadPackages()}
               />
