@@ -1449,3 +1449,7 @@
     transition: none;
   }
 }
+button.settings-icon {
+  border: 0;
+  background: transparent;
+}

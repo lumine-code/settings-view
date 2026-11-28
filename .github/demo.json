@@ -2,7 +2,7 @@
   "title": "settings-view",
   "description": "Find installed Jupyter packages in the package manager.",
   "recordedOn": "2026-11-26",
-  "sourceRevision": "73e5615992ef4d6edad5e515349e33e7bf45ac37",
+  "sourceRevision": "2e2941602b5e84c37da4c5a05255c842a42b029f",
   "themeSourceRevision": "0f2c0e4518aa26315df6f13a10792493531b180b",
   "mode": "normal",
   "fontSettings": "default",
@@ -24,19 +24,19 @@
   "privacy": { "version": 1, "location": "workspace-scratch", "textChecked": true },
   "sources": {
     "editor": {
-      "revision": "3fd6839aae4057f9536f8d78bcdd6e14541e7cb1",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "f9eaab26dcb826699bae92050fa919330d1930aa",
+      "dirty": true,
+      "workingTreeHash": "aa0ef368575b505f538d18a75760bd6d02511034e95643ae0fe4629383a05cc1"
     },
     "package": {
-      "revision": "73e5615992ef4d6edad5e515349e33e7bf45ac37",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "2e2941602b5e84c37da4c5a05255c842a42b029f",
+      "dirty": true,
+      "workingTreeHash": "90573a80b5b0d5f7bf593e90c881584d6665480aa28bba72b8d126830f826d59"
     },
     "settings-view": {
-      "revision": "73e5615992ef4d6edad5e515349e33e7bf45ac37",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "2e2941602b5e84c37da4c5a05255c842a42b029f",
+      "dirty": true,
+      "workingTreeHash": "90573a80b5b0d5f7bf593e90c881584d6665480aa28bba72b8d126830f826d59"
     },
     "about": {
       "revision": "46f8adea78cde910408340209124fdb6902341c3",
@@ -60,8 +60,8 @@
     },
     "deprecation-cop": {
       "revision": "77953d4945f878108eefda51a2201ef00fd05567",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "e6d765b0836efd8a91f62c19fc9f15b15953ad170533f8185f61ef11804b227b"
     },
     "dev-live-reload": {
       "revision": "18ec88f9b3d8aba55634137fe6472b148129dd84",
@@ -94,24 +94,24 @@
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "jupyter-explorer": {
-      "revision": "dc15c95aa2bb36b3c52b0febc0a865e1db5d304e",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "3213ca4abbb2da958b2a0f1cd2d5960af16d9e08",
+      "dirty": true,
+      "workingTreeHash": "34b3fa3a1098e0350aa793375a6c9e0ef3de6d649c58a40df53507fa191af2b2"
     },
     "jupyter-repl": {
-      "revision": "87be82841bcdafe639ce43791707bdcb3df136ec",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "8975edb093bba32d14c8d932135a2025a9ff4a90",
+      "dirty": true,
+      "workingTreeHash": "da9c2d9d232009791998bee0e74801cd48012a614f670ab6a14a5521c36ed36c"
     },
     "jupyter-view": {
       "revision": "99919b3aec4dbfc5b1b54681a288eddcc10c48ec",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "bd990562f38f1833ebdcdf5e5b29a89db93096a56cbc8681cb889199f6b80425"
     },
     "keybinding-resolver": {
       "revision": "6ffe8ab35bda3669bb15d1574ca087db0943cf41",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "981d83cd07b6bc8b4c3cc055321db00d74f53a0245ebddca4a0549a4e66a407a"
     },
     "language-c": {
       "revision": "d00fa3163351ad922ca26bcf753293e25a6f27c0",
@@ -255,18 +255,18 @@
     },
     "notifications": {
       "revision": "eeae513a3aedb8ec7c0b0e0bb59436a79ae7660f",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "83a9b88f356786444976bc9ea3ec12516a7eb363aad3f3d362a4039ffe38c9e9"
     },
     "one-theme": {
       "revision": "0f2c0e4518aa26315df6f13a10792493531b180b",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "b6ee5bef3d3236a2db8c1f2429210f44e2fdc70d7ebe0b3aeade945bde8d3ff5"
     },
     "search-panel": {
       "revision": "e0ec107b3e947dce3718323f418556cf7e135e6e",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "79835d75eff3cd29fcdae1c40cea0f8ba4ae3dce4c7e44aedc206eace9ee5d51"
     },
     "snippets": {
       "revision": "37d011bebe6cc925910e7387a3e2da8270c453fc",
@@ -274,19 +274,19 @@
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "status-bar": {
-      "revision": "7612190ea7d75cad65ffa3a3b140cc8db1db0da3",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "c0531d63ff7148503b68f189f4fc6d07b038404b",
+      "dirty": true,
+      "workingTreeHash": "0858a9b6cbd1d0074f0285ee97f57f059c46210f15037f2e80140dc5d1a96e5a"
     },
     "styleguide": {
       "revision": "265168334ba3671207d95ac602d4939ce36c1476",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "46a25d21a8e85061c2a09eb84b2879f8ebb96a689465bf96d6a2fdeb587a1179"
     },
     "tabs": {
       "revision": "7312f6b9d354f51edf1c67a57197016f5a041736",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "170c2913fcf2c77bbeda19efe47998b9ea17fbad4ea387f60891c55386c47fab"
     },
     "timecop": {
       "revision": "88103aa11e00888cea4d1919da4623b45ee6f594",
@@ -294,14 +294,14 @@
       "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "title-bar": {
-      "revision": "8850d876504f9a33626b271eb928deb40c110a33",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "revision": "dddcf45f651d043da8e68aab8df73c71f178b71f",
+      "dirty": true,
+      "workingTreeHash": "6d2a29040ea95e0a404fec1579fddfca48e3bac7b1eae7ec040b5ffbed69644f"
     },
     "tree-view": {
       "revision": "edaf681fd85ce895cb37aed929cc4159e70c2328",
-      "dirty": false,
-      "workingTreeHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      "dirty": true,
+      "workingTreeHash": "0908428506d7d8abadc1b5c0ac34d6150032a6486a52b675e83e0664a8b8a52d"
     },
     "whitespace": {
       "revision": "726d97897b1d53c851b65d99c81ef11711b591a6",
@@ -326,7 +326,7 @@
       "label": "Find installed Jupyter packages in the package manager.",
       "width": 1100,
       "height": 730,
-      "sha256": "35a8a963263bcd76e594fa71be3e1caa2c975f478ffa8553f405ec2d35df686d"
+      "sha256": "8220d021a3e3164be2ba82590774193540238e20bdd3e8ef360b3c0656416691"
     }
   ]
 }

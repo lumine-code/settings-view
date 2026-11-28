@@ -167,7 +167,7 @@ module.exports = class InstallPanel {
                 <button
                   ref="addCatalogButton"
                   type="button"
-                  className="btn icon-button icon icon-plus catalog-source-button"
+                  className="btn icon icon-plus catalog-source-button native-key-bindings"
                   aria-label="Add catalog"
                   onclick={this.didClickAddCatalog.bind(this)}
                 />
@@ -207,7 +207,7 @@ module.exports = class InstallPanel {
                 <button
                   ref="catalogSourceErrorClose"
                   type="button"
-                  className="close icon-button icon-button-no-scale icon icon-x"
+                  className="close icon icon-x native-key-bindings"
                   aria-label="Dismiss catalog error"
                   onclick={() => this.hideCatalogSourceError()}
                 />
@@ -969,8 +969,7 @@ module.exports = class InstallPanel {
 
       const removeButton = document.createElement("button");
       removeButton.type = "button";
-      removeButton.className =
-        "btn icon-button icon-button-no-scale icon icon-x catalog-source-button";
+      removeButton.className = "btn icon icon-x catalog-source-button native-key-bindings";
       removeButton.setAttribute("aria-label", "Remove catalog");
       removeButton.onclick = () => this.removeCatalogSource(index);
       this.sourceDisposables.add(lumine.tooltips.add(removeButton, { title: "Remove catalog" }));

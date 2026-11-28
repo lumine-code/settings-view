@@ -114,7 +114,7 @@ module.exports = class KeybindingsPanel {
             <button
               ref="clearSearchButton"
               type="button"
-              className="btn btn-default icon-button icon-button-no-scale icon icon-x"
+              className="btn btn-default icon icon-x native-key-bindings"
               aria-label="Clear keybindings search"
               title="Clear search"
             />
