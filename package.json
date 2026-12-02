@@ -108,10 +108,10 @@
     "SettingsView": "createSettingsView"
   },
   "dependencies": {
-    "@lumine-code/etch": "github:lumine-code/etch#1d3f2b8886780e738d1aa973e6cc23c91060b926",
-    "@lumine-code/fs-plus": "github:lumine-code/fs-plus#8b6eb9f0e98dec9651d0e426421cbf97d3f55f9d",
-    "@lumine-code/season": "github:lumine-code/season#bac8c20022485a838de701b44a26b578fadaf672",
-    "@lumine-code/underscore-plus": "github:lumine-code/underscore-plus#7d63085fd301a9ada0797a6e9e5ef3810e45c483",
+    "@lumine-code/etch": "github:lumine-code/etch#9978f8e07ac91c53c6d618afc715e6c79016d81e",
+    "@lumine-code/fs-plus": "github:lumine-code/fs-plus#01533814be2f8c14eeabcaf05d3c4a6e3e8d1649",
+    "@lumine-code/season": "github:lumine-code/season#17800b3c858cd6e742af77949cb50f57b3478301",
+    "@lumine-code/underscore-plus": "github:lumine-code/underscore-plus#e2925b7151261302be1c4fb2391a7170ef379560",
     "jsonc-parser": "^3.3.1",
     "semver": "^7.8.6"
   },
