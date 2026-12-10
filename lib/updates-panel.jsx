@@ -13,6 +13,7 @@ module.exports = class UpdatesPanel {
     this.settingsView = settingsView;
     this.packageManager = packageManager;
     this.packageCards = [];
+    this.destroyed = false;
 
     this.subscriptions = new CompositeDisposable();
     this.subscriptions.add(
@@ -55,17 +56,15 @@ module.exports = class UpdatesPanel {
   }
 
   async loadUpdates() {
-    if (this.loading) return;
+    if (this.destroyed || this.loading) return;
     this.loading = true;
     this.clearCards();
     this.refs.updateCount.textContent = "…";
     this.refs.statusMessage.textContent = "Checking installed packages for updates…";
     this.refs.statusMessage.style.display = "";
 
-    const generation = (this.generation = (this.generation || 0) + 1);
     try {
       const packs = await this.packageManager.getGitPackageUpdates();
-      if (generation !== this.generation) return;
       this.displayUpdates(packs);
     } finally {
       this.loading = false;
@@ -73,6 +72,7 @@ module.exports = class UpdatesPanel {
   }
 
   displayUpdates(packs) {
+    if (this.destroyed) return;
     this.clearCards();
     for (const pack of packs) {
       const card = new PackageCard(pack, this.settingsView, this.packageManager, {
@@ -107,8 +107,10 @@ module.exports = class UpdatesPanel {
   update() {}
 
   destroy() {
-    this.clearCards();
+    if (this.destroyed) return this.destruction;
+    this.destroyed = true;
     this.subscriptions.dispose();
-    return etch.destroy(this);
+    this.clearCards();
+    return (this.destruction = etch.destroy(this));
   }
 };
