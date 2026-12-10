@@ -2,7 +2,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const PackageCatalogClient = require("../lib/package-catalog-client");
-const { normalizeCatalogSource, TaskQueue } = PackageCatalogClient;
+const { GIT_CONCURRENCY, normalizeCatalogSource, TaskQueue } = PackageCatalogClient;
 
 const SHA_1 = "1111111111111111111111111111111111111111";
 const SHA_2 = "2222222222222222222222222222222222222222";
@@ -1074,6 +1074,182 @@ describe("PackageCatalogClient", function () {
       () => Promise.reject(new Error("expected rejection")),
       (error) => expect(error.message).toContain("safety limit"),
     );
+  });
+
+  describe("refresh cancellation during Git commands", () => {
+    const catalogUrl = "https://catalog.test/index.json";
+    const refs = {
+      stdout: ["ref: refs/heads/main\tHEAD", `${SHA_1}\tHEAD`, `${SHA_1}\trefs/tags/v1.0.0`].join(
+        "\n",
+      ),
+    };
+
+    function holdRun(signal, release, didAbort) {
+      const interrupt = Promise.withResolvers();
+      const abort = () => {
+        didAbort();
+        interrupt.reject(signal.reason);
+      };
+      signal?.addEventListener("abort", abort, { once: true });
+      return Promise.race([release, interrupt.promise]).finally(() => {
+        signal?.removeEventListener("abort", abort);
+      });
+    }
+
+    it("interrupts active ref lookups, leaving Git capacity for another refresh", async () => {
+      const secondUrl = "https://other.catalog.test/index.json";
+      const held = Array.from(
+        { length: GIT_CONCURRENCY },
+        (_entry, index) => `owner/held-${index}`,
+      );
+      const firstController = new AbortController();
+      const secondController = new AbortController();
+      const release = Promise.withResolvers();
+      const interrupted = jasmine.createSpy("interrupted");
+      const onRecord = jasmine.createSpy("onRecord");
+      const signals = [];
+      const packageManager = {
+        getGitCommand: () => "git",
+        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+          expect(args[0]).toBe("ls-remote");
+          if (args.some((arg) => arg.includes("/owner/held-"))) {
+            signals.push(signal);
+            return holdRun(signal, release.promise, interrupted);
+          }
+          expect(signal).toBe(secondController.signal);
+          return Promise.resolve(refs);
+        }),
+      };
+      const client = new PackageCatalogClient({
+        packageManager,
+        storage: createStorage(),
+        fetchImpl: createFetch({
+          [catalogUrl]: [
+            createSnapshot({ name: "completed-package", repository: "owner/completed" }),
+            ...held,
+          ],
+          [secondUrl]: ["owner/package"],
+        }),
+      });
+      const first = client.loadAll([catalogUrl], {
+        refresh: true,
+        signal: firstController.signal,
+        onRecord,
+      });
+      let second;
+
+      try {
+        await conditionPromise(() => signals.length === GIT_CONCURRENCY);
+        expect(signals.every((signal) => signal === firstController.signal)).toBe(true);
+        expect(onRecord.calls.allArgs().map(([pack]) => pack.name)).toEqual(["completed-package"]);
+        second = client.loadAll([secondUrl], { refresh: true, signal: secondController.signal });
+        await conditionPromise(() => client.gitQueue.pending.length === 1);
+        expect(packageManager.runProcess.calls.count()).toBe(GIT_CONCURRENCY);
+
+        firstController.abort();
+        expect(interrupted).toHaveBeenCalledTimes(GIT_CONCURRENCY);
+        if (interrupted.calls.count() !== GIT_CONCURRENCY) return;
+        const [cancelled, completed] = await Promise.all([first, second]);
+
+        expect(cancelled.cancelled).toBe(true);
+        expect(cancelled.packages.map(({ name }) => name)).toEqual(["completed-package"]);
+        expect(secondController.signal.aborted).toBe(false);
+        expect(completed.packages.map(({ name }) => name)).toEqual(["sample-package"]);
+        expect(client.readCache().catalogSources).toEqual([secondUrl]);
+      } finally {
+        release.resolve(refs);
+        await Promise.all([first, second]);
+      }
+    });
+
+    it("interrupts the extra ref lookup required for a branch selector", async () => {
+      const controller = new AbortController();
+      const release = Promise.withResolvers();
+      const interrupted = jasmine.createSpy("interrupted");
+      const packageManager = {
+        getGitCommand: () => "git",
+        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+          if (args.includes("--symref")) return Promise.resolve(refs);
+          expect(args).toContain("refs/heads/feature");
+          return holdRun(signal, release.promise, interrupted);
+        }),
+      };
+      const fetchImpl = createFetch({ [catalogUrl]: ["owner/package#branch:feature"] });
+      const client = new PackageCatalogClient({
+        packageManager,
+        storage: createStorage(),
+        fetchImpl,
+      });
+      const refresh = client.loadAll([catalogUrl], { refresh: true, signal: controller.signal });
+
+      try {
+        await conditionPromise(() => packageManager.runProcess.calls.count() === 2);
+        const [, args, options] = packageManager.runProcess.calls.mostRecent().args;
+        expect(args[0]).toBe("ls-remote");
+        expect(options.signal).toBe(controller.signal);
+        controller.abort();
+        expect(interrupted).toHaveBeenCalledTimes(1);
+        if (!interrupted.calls.any()) return;
+
+        const cancelled = await refresh;
+        expect(cancelled.cancelled).toBe(true);
+        expect(cancelled.packages).toEqual([]);
+        expect(fetchImpl.calls.count()).toBe(1);
+      } finally {
+        release.resolve({ stdout: `${SHA_1}\trefs/heads/feature` });
+        await refresh;
+      }
+    });
+
+    it("interrupts a manifest fetch and cleans up its temporary checkout", async () => {
+      const controller = new AbortController();
+      const release = Promise.withResolvers();
+      const interrupted = jasmine.createSpy("interrupted");
+      const packageManager = {
+        getGitCommand: () => "git",
+        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+          if (args[0] === "ls-remote") return Promise.resolve(refs);
+          if (args[0] === "fetch") return holdRun(signal, release.promise, interrupted);
+          return Promise.resolve({ stdout: "" });
+        }),
+      };
+      const fetchImpl = createFetch({ [catalogUrl]: ["https://git.example/owner/package"] });
+      const client = new PackageCatalogClient({
+        packageManager,
+        storage: createStorage(),
+        fetchImpl,
+      });
+      const refresh = client.loadAll([catalogUrl], { refresh: true, signal: controller.signal });
+
+      try {
+        await conditionPromise(() => packageManager.runProcess.calls.count() === 4);
+        const calls = packageManager.runProcess.calls.allArgs();
+        expect(calls.map(([, [command]]) => command)).toEqual([
+          "ls-remote",
+          "init",
+          "remote",
+          "fetch",
+        ]);
+        expect(calls.every(([, , options]) => options.signal === controller.signal)).toBe(true);
+        const [, args, { cwd }] = calls[3];
+        expect(args).toEqual(["fetch", "--depth", "1", "origin", SHA_1]);
+        expect(fs.existsSync(cwd)).toBe(true);
+
+        controller.abort();
+        expect(interrupted).toHaveBeenCalledTimes(1);
+        if (!interrupted.calls.any()) return;
+        const cancelled = await refresh;
+
+        expect(cancelled.cancelled).toBe(true);
+        expect(cancelled.packages).toEqual([]);
+        expect(packageManager.runProcess.calls.count()).toBe(4);
+        expect(fs.existsSync(cwd)).toBe(false);
+        expect(fetchImpl.calls.count()).toBe(1);
+      } finally {
+        release.resolve({ stdout: "" });
+        await refresh;
+      }
+    });
   });
 
   it("hydrates and persists an index of 1000 repositories with bounded host concurrency", async () => {

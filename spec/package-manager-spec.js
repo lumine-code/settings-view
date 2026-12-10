@@ -1,6 +1,7 @@
 const fs = require("@lumine-code/fs-plus");
 const os = require("os");
 const path = require("path");
+const { BufferedProcess } = require("lumine");
 const PackageManager = require("../lib/package-manager");
 const requireCore = require("../lib/require-core");
 
@@ -9,6 +10,53 @@ describe("PackageManager", function () {
 
   beforeEach(function () {
     packageManager = new PackageManager();
+  });
+
+  describe("::runProcess() cancellation", function () {
+    it("does not start a process when its signal is already aborted", async function () {
+      const start = spyOn(BufferedProcess.prototype, "start").and.callFake(function () {
+        queueMicrotask(() => this.exit(0));
+      });
+      const signal = AbortSignal.abort();
+
+      await expectAsync(
+        packageManager.runProcess("git", ["ls-remote"], { signal }),
+      ).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it("kills only the aborted process and ignores late aborts after success", async function () {
+      const processes = [];
+      spyOn(BufferedProcess.prototype, "start").and.callFake(function () {
+        processes.push(this);
+      });
+      const kill = spyOn(BufferedProcess.prototype, "kill");
+      const first = new AbortController();
+      const second = new AbortController();
+      const cwd = os.tmpdir();
+      const aborted = packageManager.runProcess("git", ["ls-remote"], {
+        cwd,
+        signal: first.signal,
+      });
+      const surviving = packageManager.runProcess("git", ["ls-remote"], {
+        cwd,
+        signal: second.signal,
+      });
+      const [abortedProcess, survivingProcess] = processes;
+
+      first.abort();
+      abortedProcess.exit(0);
+      await expectAsync(aborted).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
+      expect(kill.calls.count()).toBe(1);
+      expect(kill.calls.mostRecent().object).toBe(abortedProcess);
+
+      expect(survivingProcess.options).toEqual({ cwd });
+      survivingProcess.stdout("refs\n");
+      survivingProcess.exit(0);
+      await expectAsync(surviving).toBeResolvedTo({ code: 0, stdout: "refs\n", stderr: "" });
+      second.abort();
+      expect(kill.calls.count()).toBe(1);
+    });
   });
 
   describe("::isPackageInstalled()", function () {
