@@ -59,6 +59,96 @@ describe("PackageManager", function () {
     });
   });
 
+  describe("::runCatalogGit()", function () {
+    let create, launches;
+
+    beforeEach(function () {
+      launches = [];
+      create = spyOn(requireCore("git-executor"), "createGitExec").and.returnValue(
+        (args, cwd, options) => {
+          const close = Promise.withResolvers();
+          launches.push({ args, cwd, options, close });
+          return close.promise;
+        },
+      );
+    });
+
+    it("does not start Git for an already cancelled request", async function () {
+      await expectAsync(
+        packageManager.runCatalogGit(["ls-remote"], { signal: AbortSignal.abort() }),
+      ).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("waits for the owned Git process to close after cancelling just that request", async function () {
+      const first = new AbortController();
+      const second = new AbortController();
+      const args = ["ls-remote", "--symref", "https://example.test/owner/package.git", "HEAD"];
+      const cwd = os.tmpdir();
+      let settled = false;
+      const cancelled = packageManager
+        .runCatalogGit(args, { cwd, signal: first.signal })
+        .catch((error) => {
+          settled = true;
+          return error;
+        });
+      const surviving = packageManager.runCatalogGit(args, { cwd, signal: second.signal });
+      const [abortedProcess, survivingProcess] = launches;
+
+      expect(create.calls.allArgs()).toEqual([["git"], ["git"]]);
+      expect(abortedProcess.args).toEqual(args);
+      expect(abortedProcess.cwd).toBe(cwd);
+      expect(abortedProcess.options.killSignal).toBe("SIGKILL");
+      first.abort();
+      await flushMicrotasks();
+      expect(abortedProcess.options.signal.aborted).toBe(true);
+      expect(survivingProcess.options.signal.aborted).toBe(false);
+      expect(settled).toBe(false);
+
+      abortedProcess.close.reject(new Error("Git process closed"));
+      expect((await cancelled).name).toBe("AbortError");
+      survivingProcess.close.resolve({ exitCode: 0, stdout: "refs\n", stderr: "" });
+      await expectAsync(surviving).toBeResolvedTo({ code: 0, stdout: "refs\n", stderr: "" });
+
+      second.abort();
+      advanceClock(30_000);
+      expect(survivingProcess.options.signal.aborted).toBe(false);
+    });
+
+    it("keeps a timeout distinct from a later cancellation and waits for close", async function () {
+      const controller = new AbortController();
+      let settled = false;
+      const fetching = packageManager
+        .runCatalogGit(["fetch", "origin"], { timeoutMs: 42, signal: controller.signal })
+        .catch((error) => {
+          settled = true;
+          return error;
+        });
+      const [process] = launches;
+      advanceClock(41);
+      expect(process.options.signal.aborted).toBe(false);
+      advanceClock(1);
+      controller.abort();
+      await flushMicrotasks();
+      expect(process.options.signal.aborted).toBe(true);
+      expect(settled).toBe(false);
+
+      process.close.reject(new Error("Git process closed"));
+      const error = await fetching;
+      expect(error.name).toBe("Error");
+      expect(error.message).toBe("git timed out after 42ms.");
+    });
+
+    it("retains command output on a nonzero exit", async function () {
+      const running = packageManager.runCatalogGit(["ls-remote"]);
+      const [process] = launches;
+      process.close.resolve({ exitCode: 128, stdout: "output", stderr: "git failed" });
+      await expectAsync(running).toBeRejectedWith(
+        jasmine.objectContaining({ message: "git failed", stdout: "output", stderr: "git failed" }),
+      );
+    });
+  });
+
   describe("::isPackageInstalled()", function () {
     it("returns false when a package is not installed", () =>
       expect(packageManager.isPackageInstalled("some-package")).toBe(false));

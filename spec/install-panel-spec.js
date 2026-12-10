@@ -683,7 +683,7 @@ describe("InstallPanel catalog refresh", function () {
   beforeEach(function () {
     manager = new PackageManager();
     spyOn(manager, "getAvatarCache").and.returnValue({ avatar() {} });
-    spyOn(manager, "runProcess").and.throwError("Unexpected Git command");
+    spyOn(manager, "runCatalogGit").and.throwError("Unexpected catalogue Git command");
     spyOn(manager, "mergeCatalogUpdates").and.callThrough();
     client = manager.getCatalogClient();
     let cache = null;
@@ -712,7 +712,7 @@ describe("InstallPanel catalog refresh", function () {
   afterEach(async function () {
     await Promise.all(views.map((view) => view.destroy()));
     requests.forEach((request) => request.reply());
-    expect(manager.runProcess).not.toHaveBeenCalled();
+    expect(manager.runCatalogGit).not.toHaveBeenCalled();
   });
 
   async function seedCatalog(source, name) {

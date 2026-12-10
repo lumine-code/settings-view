@@ -60,8 +60,7 @@ function textResponse(status, body, headers = {}) {
 
 function createPackageManager({ branches = false } = {}) {
   return {
-    getGitCommand: () => "git",
-    runProcess: jasmine.createSpy("runProcess").and.callFake((_command, args) => {
+    runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake((args) => {
       if (args[0] !== "ls-remote") return Promise.resolve({ stdout: "" });
       const includeBranches = args.includes("refs/heads/*");
       return Promise.resolve({
@@ -365,7 +364,7 @@ describe("PackageCatalogClient", function () {
       }),
     );
     expect(catalog.packages[0].metadata).toBeUndefined();
-    expect(packageManager.runProcess).not.toHaveBeenCalled();
+    expect(packageManager.runCatalogGit).not.toHaveBeenCalled();
     expect(fetchImpl.calls.count()).toBe(1);
     expect(fetchImpl.calls.mostRecent().args[0]).toBe(catalogUrl);
   });
@@ -394,7 +393,7 @@ describe("PackageCatalogClient", function () {
       "sample-package",
       "snapshot-package",
     ]);
-    expect(packageManager.runProcess.calls.count()).toBe(1);
+    expect(packageManager.runCatalogGit.calls.count()).toBe(1);
     expect(fetchImpl.calls.count()).toBe(2);
   });
 
@@ -449,7 +448,7 @@ describe("PackageCatalogClient", function () {
       "tag-package": "pinned",
       "commit-package": "pinned",
     });
-    expect(packageManager.runProcess).not.toHaveBeenCalled();
+    expect(packageManager.runCatalogGit).not.toHaveBeenCalled();
   });
 
   it("falls back to live hydration when a safe snapshot is invalid", async () => {
@@ -473,7 +472,7 @@ describe("PackageCatalogClient", function () {
         status: "ready",
       }),
     );
-    expect(packageManager.runProcess).toHaveBeenCalled();
+    expect(packageManager.runCatalogGit).toHaveBeenCalled();
     expect(fetchImpl.calls.allArgs().some(([url]) => url.includes(`/${SHA_1}/package.json`))).toBe(
       true,
     );
@@ -539,7 +538,7 @@ describe("PackageCatalogClient", function () {
       }),
     );
     expect(catalog.packages[0].catalogSources).toEqual([first, second]);
-    expect(packageManager.runProcess).not.toHaveBeenCalled();
+    expect(packageManager.runCatalogGit).not.toHaveBeenCalled();
   });
 
   it("merges installed-package update results into the cached entries", function () {
@@ -657,8 +656,7 @@ describe("PackageCatalogClient", function () {
     // release is fetched fresh instead of reusing the rejected manifest.
     let tags = [`${SHA_1}\trefs/tags/v1.0.0`];
     const packageManager = {
-      getGitCommand: () => "git",
-      runProcess: jasmine.createSpy("runProcess").and.callFake((_command, args) => {
+      runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake((args) => {
         if (args[0] !== "ls-remote") return Promise.resolve({ stdout: "" });
         return Promise.resolve({
           stdout: ["ref: refs/heads/main\tHEAD", `${SHA_1}\tHEAD`, ...tags].join("\n"),
@@ -1065,7 +1063,7 @@ describe("PackageCatalogClient", function () {
       return client.loadBranches(catalog.packages[0]);
     });
     expect(pack.refs.branches.map(({ name }) => name)).toEqual(["main", "Next"]);
-    expect(packageManager.runProcess.calls.mostRecent().args[1]).toContain("refs/heads/*");
+    expect(packageManager.runCatalogGit.calls.mostRecent().args[0]).toContain("refs/heads/*");
   });
 
   it("preserves featured policy when a catalog source falls back to its cached entries", function () {
@@ -1092,7 +1090,7 @@ describe("PackageCatalogClient", function () {
     let sha = SHA_1;
     let failManifest = false;
     const packageManager = createPackageManager();
-    packageManager.runProcess.and.callFake(() =>
+    packageManager.runCatalogGit.and.callFake(() =>
       Promise.resolve({
         stdout: ["ref: refs/heads/main\tHEAD", `${sha}\tHEAD`, `${sha}\trefs/tags/v1.0.0`].join(
           "\n",
@@ -1197,8 +1195,7 @@ describe("PackageCatalogClient", function () {
       const onRecord = jasmine.createSpy("onRecord");
       const signals = [];
       const packageManager = {
-        getGitCommand: () => "git",
-        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+        runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake((args, { signal }) => {
           expect(args[0]).toBe("ls-remote");
           if (args.some((arg) => arg.includes("/owner/held-"))) {
             signals.push(signal);
@@ -1232,7 +1229,7 @@ describe("PackageCatalogClient", function () {
         expect(onRecord.calls.allArgs().map(([pack]) => pack.name)).toEqual(["completed-package"]);
         second = client.loadAll([secondUrl], { refresh: true, signal: secondController.signal });
         await conditionPromise(() => client.gitQueue.pending.length === 1);
-        expect(packageManager.runProcess.calls.count()).toBe(GIT_CONCURRENCY);
+        expect(packageManager.runCatalogGit.calls.count()).toBe(GIT_CONCURRENCY);
 
         firstController.abort();
         expect(interrupted).toHaveBeenCalledTimes(GIT_CONCURRENCY);
@@ -1255,8 +1252,7 @@ describe("PackageCatalogClient", function () {
       const release = Promise.withResolvers();
       const interrupted = jasmine.createSpy("interrupted");
       const packageManager = {
-        getGitCommand: () => "git",
-        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+        runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake((args, { signal }) => {
           if (args.includes("--symref")) return Promise.resolve(refs);
           expect(args).toContain("refs/heads/feature");
           return holdRun(signal, release.promise, interrupted);
@@ -1271,8 +1267,8 @@ describe("PackageCatalogClient", function () {
       const refresh = client.loadAll([catalogUrl], { refresh: true, signal: controller.signal });
 
       try {
-        await conditionPromise(() => packageManager.runProcess.calls.count() === 2);
-        const [, args, options] = packageManager.runProcess.calls.mostRecent().args;
+        await conditionPromise(() => packageManager.runCatalogGit.calls.count() === 2);
+        const [args, options] = packageManager.runCatalogGit.calls.mostRecent().args;
         expect(args[0]).toBe("ls-remote");
         expect(options.signal).toBe(controller.signal);
         controller.abort();
@@ -1289,15 +1285,17 @@ describe("PackageCatalogClient", function () {
       }
     });
 
-    it("interrupts a manifest fetch and cleans up its temporary checkout", async () => {
+    it("cleans up an interrupted manifest checkout after its Git process closes", async () => {
       const controller = new AbortController();
       const release = Promise.withResolvers();
       const interrupted = jasmine.createSpy("interrupted");
       const packageManager = {
-        getGitCommand: () => "git",
-        runProcess: jasmine.createSpy("runProcess").and.callFake((_git, args, { signal }) => {
+        runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake((args, { signal }) => {
           if (args[0] === "ls-remote") return Promise.resolve(refs);
-          if (args[0] === "fetch") return holdRun(signal, release.promise, interrupted);
+          if (args[0] === "fetch") {
+            signal.addEventListener("abort", interrupted, { once: true });
+            return release.promise.finally(() => signal.removeEventListener("abort", interrupted));
+          }
           return Promise.resolve({ stdout: "" });
         }),
       };
@@ -1310,27 +1308,29 @@ describe("PackageCatalogClient", function () {
       const refresh = client.loadAll([catalogUrl], { refresh: true, signal: controller.signal });
 
       try {
-        await conditionPromise(() => packageManager.runProcess.calls.count() === 4);
-        const calls = packageManager.runProcess.calls.allArgs();
-        expect(calls.map(([, [command]]) => command)).toEqual([
+        await conditionPromise(() => packageManager.runCatalogGit.calls.count() === 4);
+        const calls = packageManager.runCatalogGit.calls.allArgs();
+        expect(calls.map(([[command]]) => command)).toEqual([
           "ls-remote",
           "init",
           "remote",
           "fetch",
         ]);
-        expect(calls.every(([, , options]) => options.signal === controller.signal)).toBe(true);
-        const [, args, { cwd }] = calls[3];
+        expect(calls.every(([, options]) => options.signal === controller.signal)).toBe(true);
+        const [args, { cwd }] = calls[3];
         expect(args).toEqual(["fetch", "--depth", "1", "origin", SHA_1]);
         expect(fs.existsSync(cwd)).toBe(true);
 
         controller.abort();
         expect(interrupted).toHaveBeenCalledTimes(1);
-        if (!interrupted.calls.any()) return;
+        await flushMicrotasks();
+        expect(fs.existsSync(cwd)).toBe(true);
+        release.reject(new DOMException("Git process closed", "AbortError"));
         const cancelled = await refresh;
 
         expect(cancelled.cancelled).toBe(true);
         expect(cancelled.packages).toEqual([]);
-        expect(packageManager.runProcess.calls.count()).toBe(4);
+        expect(packageManager.runCatalogGit.calls.count()).toBe(4);
         expect(fs.existsSync(cwd)).toBe(false);
         expect(fetchImpl.calls.count()).toBe(1);
       } finally {
@@ -1350,8 +1350,7 @@ describe("PackageCatalogClient", function () {
     let maximumHttp = 0;
     let finalProgress = null;
     const packageManager = {
-      getGitCommand: () => "git",
-      runProcess: jasmine.createSpy("runProcess").and.callFake(() => {
+      runCatalogGit: jasmine.createSpy("runCatalogGit").and.callFake(() => {
         activeGit++;
         maximumGit = Math.max(maximumGit, activeGit);
         return Promise.resolve().then(() => {
