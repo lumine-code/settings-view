@@ -767,7 +767,7 @@ describe("InstallPanel catalog refresh", function () {
       installPanel.refs.browseContainer.textContent.includes("sample-obsolete"),
     );
 
-    lumine.config.set("settings-view.packageCatalogs", ["file:///invalid"]);
+    lumine.config.set("settings-view.packageCatalogs", ["http://first.example/index.json"]);
     await installPanel.catalogPromise;
     await new Promise((resolve) => setImmediate(resolve));
     expect(installPanel.catalogPackages).toEqual([]);
