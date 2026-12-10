@@ -11,6 +11,7 @@ describe("InstallPanel", function () {
   beforeEach(function () {
     const settingsView = new SettingsView();
     packageManager = new PackageManager();
+    spyOn(packageManager, "getAvatarCache").and.returnValue({ avatar() {} });
     lumine.config.set("settings-view.packageCatalogs", ["official/catalog"]);
     catalogClient = {
       load: jasmine
@@ -644,5 +645,238 @@ describe("InstallPanel", function () {
         expect(panel.updateGitPackageCard).toHaveBeenCalledWith(newPack);
       });
     });
+  });
+});
+
+describe("InstallPanel catalog refresh", function () {
+  const firstSource = "https://first.example/index.json";
+  const secondSource = "https://second.example/index.json";
+  let manager;
+  let client;
+  let views;
+  let requests;
+
+  function snapshot(name) {
+    const repository = `owner/${name}`;
+    const sha = "1".repeat(40);
+    return {
+      source: repository,
+      resolvedSha: sha,
+      selectedRef: { type: "default", value: "main" },
+      refs: { defaultBranch: "main", headSha: sha, tags: [] },
+      metadata: { name, version: "1.0.0", repository, engines: { lumine: "*" } },
+    };
+  }
+
+  async function openInstallPanel() {
+    const view = new SettingsView({ packageManager: manager, activePanel: { name: "Install" } });
+    views.push(view);
+    await conditionPromise(() => view.panelsByName.Install != null);
+    return view;
+  }
+
+  function startRefresh(installPanel) {
+    installPanel.refs.fetchButton.click();
+    return installPanel.catalogPromise;
+  }
+
+  beforeEach(function () {
+    manager = new PackageManager();
+    spyOn(manager, "getAvatarCache").and.returnValue({ avatar() {} });
+    spyOn(manager, "runProcess").and.throwError("Unexpected Git command");
+    spyOn(manager, "mergeCatalogUpdates").and.callThrough();
+    client = manager.getCatalogClient();
+    let cache = null;
+    client.storage = {
+      getItem: () => cache,
+      setItem: (_key, value) => (cache = value),
+    };
+    views = [];
+    requests = [];
+    client.fetchImpl = (url, { signal }) => {
+      expect([firstSource, secondSource]).toContain(url);
+      return new Promise((resolve) => {
+        requests.push({
+          url,
+          signal,
+          reply: (name) =>
+            resolve({
+              status: 200,
+              text: async () => JSON.stringify(name ? [snapshot(name)] : []),
+            }),
+        });
+      });
+    };
+  });
+
+  afterEach(async function () {
+    await Promise.all(views.map((view) => view.destroy()));
+    requests.forEach((request) => request.reply());
+    expect(manager.runProcess).not.toHaveBeenCalled();
+  });
+
+  async function seedCatalog(source, name) {
+    const seed = client.loadAll([source], { refresh: true });
+    const index = requests.length;
+    await conditionPromise(() => requests.length > index);
+    requests[index].reply(name);
+    await seed;
+  }
+
+  it("uses the new source cache and stops the refresh for the old sources", async () => {
+    await seedCatalog(secondSource, "sample-current");
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    const view = await openInstallPanel();
+    const installPanel = view.panelsByName.Install;
+    await conditionPromise(() => requests.length === 2);
+    const oldRequest = requests[1];
+    expect(oldRequest.url).toBe(firstSource);
+    const oldRefresh = installPanel.catalogPromise;
+
+    installPanel.refs.searchEditor.setText("sample");
+    lumine.commands.dispatch(installPanel.refs.searchEditor.element, "core:confirm");
+    expect(installPanel.refs.searchMessage.textContent).toContain("incomplete");
+
+    lumine.config.set("settings-view.packageCatalogs", [secondSource]);
+    await installPanel.catalogPromise;
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(oldRequest.signal.aborted).toBe(true);
+    expect(installPanel.catalogIndexing).toBe(false);
+    expect(installPanel.refs.fetchButton).not.toHaveClass("is-checking");
+    expect(installPanel.refs.cancelFetchButton.style.display).toBe("none");
+    expect(installPanel.searchPackages.map(({ name }) => name)).toEqual(["sample-current"]);
+    expect(installPanel.refs.resultsContainer.textContent).toContain("sample-current");
+
+    // Let a transport that ignores abort finish after the source change.
+    oldRequest.reply("sample-obsolete");
+    await oldRefresh;
+    expect(client.readCache().catalogSources).toEqual([secondSource]);
+    expect(Object.values(client.readCache().packages).map(({ name }) => name)).toEqual([
+      "sample-current",
+    ]);
+    expect(installPanel.searchPackages.map(({ name }) => name)).toEqual(["sample-current"]);
+    expect(manager.mergeCatalogUpdates).not.toHaveBeenCalled();
+  });
+
+  it("clears package cards when a directly configured source is invalid", async () => {
+    await seedCatalog(firstSource, "sample-obsolete");
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    const view = await openInstallPanel();
+    const installPanel = view.panelsByName.Install;
+    await conditionPromise(() =>
+      installPanel.refs.browseContainer.textContent.includes("sample-obsolete"),
+    );
+
+    lumine.config.set("settings-view.packageCatalogs", ["file:///invalid"]);
+    await installPanel.catalogPromise;
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(installPanel.catalogPackages).toEqual([]);
+    expect(installPanel.refs.browseContainer.textContent).not.toContain("sample-obsolete");
+    expect(installPanel.refs.catalogProgress.textContent).toBe("");
+    expect(client.readCache().catalogSources).toEqual([firstSource]);
+    expect(requests.length).toBe(1);
+  });
+
+  it("does not start a refresh from a first-show cache read superseded by a source change", async () => {
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    let releaseRead;
+    const pendingRead = new Promise((resolve) => (releaseRead = resolve));
+    const loadAll = client.loadAll.bind(client);
+    spyOn(client, "loadAll").and.callFake(async (sources, options) => {
+      const catalog = await loadAll(sources, options);
+      if (options.cacheOnly && sources.includes(firstSource)) await pendingRead;
+      return catalog;
+    });
+    const installPanel = (await openInstallPanel()).panelsByName.Install;
+    const initial = installPanel.catalogPromise;
+
+    lumine.config.set("settings-view.packageCatalogs", [secondSource]);
+    await installPanel.catalogPromise;
+    let finished = false;
+    const completion = initial.then(() => (finished = true));
+    releaseRead();
+    await conditionPromise(() => finished || requests.length > 0);
+
+    expect(client.loadAll.calls.allArgs().map(([sources]) => sources)).toEqual([
+      [firstSource],
+      [secondSource],
+    ]);
+    expect(requests.length).toBe(0);
+    requests.forEach((request) => request.reply());
+    await completion;
+  });
+
+  it("abandons its pending refresh when the Settings view is closed", async () => {
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    await seedCatalog(firstSource, "sample-cached");
+    const view = await openInstallPanel();
+    const installPanel = view.panelsByName.Install;
+    await installPanel.catalogPromise;
+
+    const refresh = startRefresh(installPanel);
+    await conditionPromise(() => requests.length === 2);
+    const request = requests[1];
+    await view.destroy();
+    expect(request.signal.aborted).toBe(true);
+    request.reply("sample-abandoned");
+    await refresh;
+
+    expect(Object.values(client.readCache().packages).map(({ name }) => name)).toEqual([
+      "sample-cached",
+    ]);
+    expect(manager.mergeCatalogUpdates).not.toHaveBeenCalled();
+  });
+
+  it("keeps previously downloaded packages when the user cancels a refresh", async () => {
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    await seedCatalog(firstSource, "sample-cached");
+    const view = await openInstallPanel();
+    const installPanel = view.panelsByName.Install;
+    await installPanel.catalogPromise;
+
+    const refresh = startRefresh(installPanel);
+    await conditionPromise(() => requests.length === 2);
+    const request = requests[1];
+    installPanel.refs.cancelFetchButton.click();
+    expect(request.signal.aborted).toBe(true);
+    request.reply("sample-too-late");
+    await refresh;
+
+    expect(installPanel.refs.catalogProgress.textContent).toContain("cancelled");
+    expect(installPanel.refs.cancelFetchButton.style.display).toBe("none");
+    expect(installPanel.catalogPackages.map(({ name }) => name)).toEqual(["sample-cached"]);
+    expect(client.readCache().cancelled).toBe(true);
+    expect(manager.mergeCatalogUpdates).not.toHaveBeenCalled();
+  });
+
+  it("lets each view own its refresh when they share the PackageManager", async () => {
+    lumine.config.set("settings-view.packageCatalogs", [firstSource]);
+    await seedCatalog(firstSource, "sample-cached");
+    const firstView = await openInstallPanel();
+    const secondView = await openInstallPanel();
+    const firstPanel = firstView.panelsByName.Install;
+    const secondPanel = secondView.panelsByName.Install;
+    await Promise.all([firstPanel.catalogPromise, secondPanel.catalogPromise]);
+
+    const firstRefresh = startRefresh(firstPanel);
+    await conditionPromise(() => requests.length === 2);
+    const secondRefresh = startRefresh(secondPanel);
+    await conditionPromise(() => requests.length === 3);
+    const [, firstRequest, secondRequest] = requests;
+
+    expect(firstRequest.signal.aborted).toBe(false);
+    await firstView.destroy();
+    expect(firstRequest.signal.aborted).toBe(true);
+    expect(secondRequest.signal.aborted).toBe(false);
+    secondRequest.reply("sample-current");
+    await secondRefresh;
+    firstRequest.reply("sample-obsolete");
+    await firstRefresh;
+
+    expect(Object.values(client.readCache().packages).map(({ name }) => name)).toEqual([
+      "sample-current",
+    ]);
+    expect(secondPanel.catalogPackages.map(({ name }) => name)).toEqual(["sample-current"]);
+    expect(manager.mergeCatalogUpdates.calls.count()).toBe(1);
   });
 });

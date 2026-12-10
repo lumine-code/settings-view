@@ -110,7 +110,7 @@ module.exports = class InstallPanel {
     this.destroyed = true;
     this.searchGeneration = (this.searchGeneration || 0) + 1;
     this.catalogGeneration = (this.catalogGeneration || 0) + 1;
-    this.cancelCatalogRender?.();
+    this.abandonCatalogLoad();
     const gitCard = this.currentGitPackageCard;
     this.currentGitPackageCard = null;
     this.clearSourceEditors();
@@ -283,10 +283,13 @@ module.exports = class InstallPanel {
     if (!this.initialFetchStarted) {
       this.initialFetchStarted = true;
       if (!this.catalogFetched && this.getCatalogSources().length) {
-        this.catalogPromise = this.loadCatalog({ cacheOnly: true }).then((catalog) => {
-          if (catalog.packages.length === 0) return this.loadCatalog({ refresh: true });
+        const initial = this.loadCatalog({ cacheOnly: true }).then((catalog) => {
+          if (!this.destroyed && this.catalogPromise === initial && catalog.packages.length === 0) {
+            return this.loadCatalog({ refresh: true });
+          }
           return catalog;
         });
+        this.catalogPromise = initial;
       }
     }
 
@@ -515,24 +518,32 @@ module.exports = class InstallPanel {
     );
   }
 
+  abandonCatalogLoad() {
+    const load = this.catalogLoad;
+    this.catalogLoad = null;
+    load?.cancelRender();
+    load?.controller.abort();
+  }
+
   async loadCatalog({ refresh = false, cacheOnly = false } = {}) {
     if (this.destroyed) return { packages: this.catalogPackages };
-    this.cancelCatalogRender?.();
-    if (!cacheOnly) this.catalogFetched = true;
     const generation = (this.catalogGeneration = (this.catalogGeneration || 0) + 1);
+    this.abandonCatalogLoad();
     const current = () => !this.destroyed && generation === this.catalogGeneration;
-    if (!cacheOnly) this.catalogIndexing = true;
+    if (!current()) return { packages: this.catalogPackages };
+    if (!cacheOnly) this.catalogFetched = true;
+    this.catalogIndexing = !cacheOnly;
     const sources = this.getCatalogSources();
+    this.refs.fetchButton.classList.toggle("is-checking", refresh);
+    this.refs.cancelFetchButton.style.display = refresh ? "" : "none";
+    this.refs.cancelFetchButton.disabled = false;
     this.dismissCatalogFetchNotifications();
     if (refresh) {
-      this.refs.fetchButton.classList.add("is-checking");
-      this.refs.cancelFetchButton.style.display = "";
       // Erase the current catalog list and its per-repository error tooltip; the
       // list is rebuilt incrementally as records arrive.
       this.catalogPackages = [];
       this.updateCatalogProgressTooltip([]);
       this.refs.catalogProgress.textContent = "Fetching…";
-      this.renderBrowseList();
     }
 
     const progressive = new Map(this.catalogPackages.map((pack) => [packageOrigin(pack), pack]));
@@ -544,18 +555,15 @@ module.exports = class InstallPanel {
         renderTimer = null;
       }
     };
-    this.cancelCatalogRender = cancelRender;
+    const controller = new AbortController();
+    const load = { controller, cancelRender, refresh };
+    this.catalogLoad = load;
     const flushRender = () => {
       cancelRender();
       pendingRecords = 0;
       if (!current()) return;
       this.catalogPackages = Array.from(progressive.values());
-      const text = readInput(this.refs.searchEditor);
-      if (text === null) return;
-      const query = text.trim();
-      if (query && this.catalogIndexing && !this.currentGitPackageCard)
-        this.renderIncompleteSearch(query);
-      else this.renderBrowseList();
+      this.renderCatalogPackages();
     };
     const scheduleRender = () => {
       // Redraw once every ~10 hydrated packages, with a short time-based fallback
@@ -568,9 +576,13 @@ module.exports = class InstallPanel {
     };
 
     try {
+      if (refresh) this.renderCatalogPackages();
+      if (!current()) return { packages: this.catalogPackages };
       const result = await this.catalogClient.loadAll(sources, {
         refresh,
         cacheOnly,
+        signal: controller.signal,
+        canPublish: current,
         onProgress: ({ processed, total, errors }) => {
           if (!current()) return;
           this.refs.catalogProgress.textContent = `${processed} / ${total} processed · ${errors} error(s)`;
@@ -584,10 +596,12 @@ module.exports = class InstallPanel {
       if (!current()) return { packages: this.catalogPackages };
       cancelRender();
       this.catalogPackages = result.packages;
+      this.catalogIndexing = false;
       if (
         !cacheOnly &&
         !result.cached &&
         !result.cancelled &&
+        !result.superseded &&
         typeof this.packageManager.mergeCatalogUpdates === "function"
       ) {
         this.packageManager.mergeCatalogUpdates(result.packages);
@@ -595,11 +609,7 @@ module.exports = class InstallPanel {
       if (!current()) return { packages: this.catalogPackages };
       this.updateCatalogProgressTooltip(result.packages);
       if (!current()) return { packages: this.catalogPackages };
-      this.page = Math.min(
-        this.page,
-        Math.max(1, Math.ceil(this.catalogPackages.length / this.pageSize)),
-      );
-      this.renderBrowseList();
+      this.renderCatalogPackages();
       if (!current()) return { packages: this.catalogPackages };
       const stamp = result.lastFetch ? new Date(result.lastFetch).toLocaleString() : "never";
       this.refs.catalogProgress.textContent = `${result.packages.length} package(s) · last Fetch ${stamp}${
@@ -623,6 +633,15 @@ module.exports = class InstallPanel {
       return { schemaVersion: 2, packages: this.catalogPackages };
     } catch (error) {
       if (current()) {
+        this.catalogIndexing = false;
+        if (cacheOnly) {
+          this.catalogPackages = [];
+          this.refs.catalogProgress.textContent = "";
+          this.updateCatalogProgressTooltip([]);
+        }
+        this.renderCatalogPackages();
+      }
+      if (current()) {
         this.catalogFetchNotifications.push(
           notifyPackageError(this.packageManager, error, "Failed to load the package catalog."),
         );
@@ -630,7 +649,7 @@ module.exports = class InstallPanel {
       return { schemaVersion: 2, packages: this.catalogPackages };
     } finally {
       cancelRender();
-      if (this.cancelCatalogRender === cancelRender) this.cancelCatalogRender = null;
+      if (this.catalogLoad === load) this.catalogLoad = null;
       if (current()) {
         this.catalogIndexing = false;
         this.refs.fetchButton.classList.remove("is-checking");
@@ -742,14 +761,13 @@ module.exports = class InstallPanel {
           left.name.localeCompare(right.name) ||
           packageOrigin(left).localeCompare(packageOrigin(right)),
       );
+    this.updatePagination(packages.length);
     const start = (this.page - 1) * this.pageSize;
-    const rendering = this.renderCardList(
+    return this.renderCardList(
       this.refs.browseContainer,
       this.browsePackageCards,
       packages.slice(start, start + this.pageSize),
     );
-    if (!this.destroyed) this.updatePagination(packages.length);
-    return rendering;
   }
 
   updatePagination(total) {
@@ -855,14 +873,13 @@ module.exports = class InstallPanel {
 
   renderSearchList(packages) {
     if (this.destroyed) return Promise.resolve();
+    this.updatePagination(packages.length);
     const start = (this.page - 1) * this.pageSize;
-    const rendering = this.renderCardList(
+    return this.renderCardList(
       this.refs.resultsContainer,
       this.catalogPackageCards,
       packages.slice(start, start + this.pageSize),
     );
-    if (!this.destroyed) this.updatePagination(packages.length);
-    return rendering;
   }
 
   renderIncompleteSearch(query) {
@@ -871,6 +888,16 @@ module.exports = class InstallPanel {
     this.refs.searchMessage.textContent =
       "Catalog indexing is still in progress; these search results are incomplete.";
     this.refs.searchMessage.style.display = "";
+  }
+
+  renderCatalogPackages() {
+    const text = readInput(this.refs.searchEditor);
+    if (text === null) return;
+    const query = text.trim();
+    if (!query) return this.renderBrowseList();
+    if (this.currentGitPackageCard) return;
+    if (this.catalogIndexing) return this.renderIncompleteSearch(query);
+    return this.renderCatalogSearch(query);
   }
 
   dismissCatalogFetchNotifications() {
@@ -892,8 +919,19 @@ module.exports = class InstallPanel {
     this.refs.searchMessage.style.display = "none";
 
     if (this.catalogIndexing) this.renderIncompleteSearch(query);
-    await this.catalogPromise;
-    if (this.destroyed || generation !== this.searchGeneration) return [];
+    const catalogPromise = this.catalogPromise;
+    await catalogPromise;
+    if (
+      this.destroyed ||
+      generation !== this.searchGeneration ||
+      catalogPromise !== this.catalogPromise
+    ) {
+      return [];
+    }
+    return this.renderCatalogSearch(query);
+  }
+
+  async renderCatalogSearch(query) {
     this.refs.searchMessage.style.display = "none";
 
     // Catalog results, deduplicated by repository.
@@ -1002,9 +1040,11 @@ module.exports = class InstallPanel {
   }
 
   didClickCancelFetch() {
-    this.catalogClient.cancel();
+    const load = this.catalogLoad;
+    if (!load?.refresh || load.controller.signal.aborted) return;
     this.refs.catalogProgress.textContent += " · cancelling…";
     this.refs.cancelFetchButton.disabled = true;
+    load.controller.abort();
   }
 
   didClickRestoreDefaults() {

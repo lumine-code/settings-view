@@ -127,6 +127,183 @@ describe("PackageCatalogClient", function () {
     }
   });
 
+  it("discards a staged catalog file if its owner abandons the load before publication", async () => {
+    const cachePath = fs.mkdtempSync(path.join(os.tmpdir(), "lumine-catalog-cache-"));
+    const catalogUrl = "https://catalog.test/sources.json";
+    const controller = new AbortController();
+    const client = new PackageCatalogClient({
+      cachePath,
+      fetchImpl: createFetch({ [catalogUrl]: [createSnapshot()] }),
+    });
+    client.writeCache({ schemaVersion: 2, catalogSources: ["previous-source"] });
+
+    let abandoned = false;
+    let markStaged, releaseWrite;
+    const staged = new Promise((resolve) => (markStaged = resolve));
+    const heldWrite = new Promise((resolve) => (releaseWrite = resolve));
+    const originalWriteFile = fs.promises.writeFile.bind(fs.promises);
+    spyOn(fs.promises, "writeFile").and.callFake(async (...args) => {
+      await originalWriteFile(...args);
+      markStaged();
+      await heldWrite;
+    });
+
+    const loading = client.loadAll([catalogUrl], {
+      refresh: true,
+      signal: controller.signal,
+      canPublish: () => !abandoned,
+    });
+    try {
+      await Promise.race([staged, loading]);
+      abandoned = true;
+      controller.abort();
+      releaseWrite();
+      const result = await loading;
+
+      expect(result.superseded).toBe(true);
+      expect(client.readCache().catalogSources).toEqual(["previous-source"]);
+      expect(fs.readdirSync(cachePath)).toEqual([path.basename(client.cacheFilePath())]);
+    } finally {
+      releaseWrite();
+      fs.rmSync(cachePath, { recursive: true, force: true });
+    }
+  });
+
+  describe("concurrent cache writes", () => {
+    const catalogUrl = "https://catalog.test/index.json";
+    const pack = {
+      originKey: "github.com/owner/package",
+      repository: "owner/package",
+      resolvedSha: SHA_1,
+    };
+    const documentKey = `${pack.originKey}@${SHA_1}`;
+    const manifestKey = `${pack.originKey}@${SHA_2}`;
+    const documents = {
+      "README.md": "# Exact README",
+      LICENSE: "Own MIT terms",
+      THIRD_PARTY_NOTICES: "Inherited terms",
+    };
+    const catalogRecord = createSnapshot({ name: "catalog-package" });
+    const updateManifest = createSnapshot({ name: "update-package", version: "2.0.0" }).metadata;
+
+    function createClient({ cachePath, waitForCatalog, waitForDetails } = {}) {
+      const fetchImpl = jasmine.createSpy("fetchImpl").and.callFake(async (url) => {
+        if (url === catalogUrl) {
+          await waitForCatalog;
+          return textResponse(200, [catalogRecord]);
+        }
+        await waitForDetails;
+        const document = documents[url.split("/").pop()];
+        return document ? textResponse(200, document) : textResponse(404, "Not found");
+      });
+      const client = new PackageCatalogClient({
+        cachePath,
+        storage: cachePath ? null : createStorage(),
+        fetchImpl,
+      });
+      spyOn(client, "fetchManifest").and.callFake(async () => {
+        await waitForDetails;
+        return updateManifest;
+      });
+      return client;
+    }
+
+    function inspectUpdate(client) {
+      return client.inspectResolvedManifest(pack, SHA_2, { type: "latest", value: "v2.0.0" });
+    }
+
+    function expectCatalog(cache) {
+      expect(cache.catalogSources).toEqual([catalogUrl]);
+      expect(Object.values(cache.packages).map(({ name }) => name)).toEqual(["catalog-package"]);
+    }
+
+    function expectDetails(cache) {
+      expect(cache.readmes?.[documentKey]?.body).toBe(documents["README.md"]);
+      expect(cache.licenses?.[`${documentKey}:LICENSE`]?.body).toBe(documents.LICENSE);
+      expect(cache.licenses?.[`${documentKey}:THIRD_PARTY_NOTICES`]?.body).toBe(
+        documents.THIRD_PARTY_NOTICES,
+      );
+      expect(cache.manifests?.[manifestKey]).toEqual(updateManifest);
+    }
+
+    it("preserves details cached while the catalog was fetching", async () => {
+      const catalog = Promise.withResolvers();
+      const client = createClient({ waitForCatalog: catalog.promise });
+      const refresh = client.loadAll([catalogUrl], { refresh: true });
+
+      try {
+        await conditionPromise(() => client.fetchImpl.calls.any());
+        await client.loadReadme(pack);
+        await client.loadLicense(pack);
+        await client.loadThirdPartyNotices(pack);
+        await inspectUpdate(client);
+        expectDetails(client.readCache());
+      } finally {
+        catalog.resolve();
+        await refresh;
+      }
+
+      const cache = client.readCache();
+      expectCatalog(cache);
+      expectDetails(cache);
+    });
+
+    it("preserves a catalog published during parallel detail fetches", async () => {
+      const details = Promise.withResolvers();
+      const client = createClient({ waitForDetails: details.promise });
+      const loading = Promise.all([
+        client.loadReadme(pack),
+        client.loadLicense(pack),
+        client.loadThirdPartyNotices(pack),
+        inspectUpdate(client),
+      ]);
+
+      try {
+        await conditionPromise(() => client.fetchImpl.calls.count() === 3);
+        await client.loadAll([catalogUrl], { refresh: true });
+        expectCatalog(client.readCache());
+      } finally {
+        details.resolve();
+        await loading;
+      }
+
+      const cache = client.readCache();
+      expectCatalog(cache);
+      expectDetails(cache);
+    });
+
+    it("keeps a catalog and a detail write completed between staging and rename", async () => {
+      const cachePath = fs.mkdtempSync(path.join(os.tmpdir(), "lumine-catalog-cache-"));
+      const client = createClient({ cachePath });
+      const staged = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const writeFile = fs.promises.writeFile.bind(fs.promises);
+      spyOn(fs.promises, "writeFile").and.callFake(async (...args) => {
+        await writeFile(...args);
+        staged.resolve();
+        await release.promise;
+      });
+
+      const refresh = client.loadAll([catalogUrl], { refresh: true });
+      try {
+        await Promise.race([staged.promise, refresh]);
+        await client.loadReadme(pack);
+        expect(client.readCache().readmes[documentKey].body).toBe(documents["README.md"]);
+        release.resolve();
+        await refresh;
+
+        const cache = client.readCache();
+        expectCatalog(cache);
+        expect(cache.readmes[documentKey].body).toBe(documents["README.md"]);
+        expect(fs.readdirSync(cachePath)).toEqual([path.basename(client.cacheFilePath())]);
+      } finally {
+        release.resolve();
+        await refresh.catch(() => {});
+        fs.rmSync(cachePath, { recursive: true, force: true });
+      }
+    });
+  });
+
   it("normalizes index.json catalog locations", function () {
     expect(normalizeCatalogSource("owner/catalog")).toBe(
       "https://raw.githubusercontent.com/owner/catalog/HEAD/index.json",
@@ -612,6 +789,7 @@ describe("PackageCatalogClient", function () {
 
   it("preserves the complete previous cache when a refresh is cancelled", async () => {
     const catalogUrl = "https://catalog.test/sources.json";
+    const controller = new AbortController();
     const storage = createStorage();
     storage.setItem(
       "settings-view:package-catalog-v2",
@@ -634,25 +812,138 @@ describe("PackageCatalogClient", function () {
       }),
     );
     const client = new PackageCatalogClient({
-      fetchImpl: createFetch({ [catalogUrl]: ["owner/package"] }),
-      packageManager: createPackageManager(),
+      fetchImpl: createFetch({
+        [catalogUrl]: [
+          createSnapshot({ repository: "owner/completed", name: "completed-package" }),
+          createSnapshot({ repository: "owner/late", name: "late-package" }),
+        ],
+      }),
       storage,
     });
 
     const catalog = await client
       .loadAll([catalogUrl], {
         refresh: true,
-        onProgress({ processed }) {
-          if (processed === 0) client.cancel();
-        },
+        signal: controller.signal,
+        onRecord: () => controller.abort(),
       })
       .then((catalog) => {
         expect(catalog.cancelled).toBe(true);
         expect(catalog.lastFetch).toBe(123);
-        expect(catalog.packages.map(({ name }) => name)).toEqual(["cached-package"]);
+        expect(catalog.packages.map(({ name }) => name)).toEqual([
+          "cached-package",
+          "completed-package",
+        ]);
         return client.loadAll([catalogUrl], { cacheOnly: true });
       });
-    expect(catalog.packages.map(({ name }) => name)).toEqual(["cached-package"]);
+    expect(catalog.packages.map(({ name }) => name)).toEqual([
+      "cached-package",
+      "completed-package",
+    ]);
+  });
+
+  it("returns older loads to their own callers without overwriting a newer published catalog", async () => {
+    const first = "https://first.catalog.test/index.json";
+    const second = "https://second.catalog.test/index.json";
+    let releaseFirst;
+    const firstResponse = new Promise((resolve) => (releaseFirst = resolve));
+    const client = new PackageCatalogClient({
+      storage: createStorage(),
+      fetchImpl: (url) =>
+        url === first
+          ? firstResponse
+          : Promise.resolve(textResponse(200, [createSnapshot({ name: "newer-package" })])),
+    });
+    const controller = new AbortController();
+    const older = client.loadAll([first], { refresh: true, signal: controller.signal });
+    try {
+      const latest = await client.loadAll([second], { refresh: true });
+      expect(latest.superseded).toBe(false);
+      expect(controller.signal.aborted).toBe(false);
+    } finally {
+      releaseFirst(textResponse(200, [createSnapshot({ name: "older-package" })]));
+    }
+    const result = await older;
+    expect(result.cancelled).toBe(false);
+    expect(result.superseded).toBe(true);
+    expect(result.packages.map(({ name }) => name)).toEqual(["older-package"]);
+    expect(client.readCache().catalogSources).toEqual([second]);
+  });
+
+  it("returns the newer published commit to an older caller using the same ordered sources", async () => {
+    const first = "https://first.catalog.test/index.json";
+    const second = "https://second.catalog.test/index.json";
+    const firstStarted = Promise.withResolvers();
+    const previousResponse = Promise.withResolvers();
+    const winner = createSnapshot({ sha: SHA_2, version: "2.0.0" });
+    let firstRequests = 0;
+    const fetchImpl = async (url) => {
+      if (url === second) return textResponse(200, []);
+      if (firstRequests++ > 0) return textResponse(200, [winner]);
+      firstStarted.resolve();
+      return previousResponse.promise;
+    };
+    const client = new PackageCatalogClient({ fetchImpl, storage: createStorage() });
+    const sources = [first, second];
+    let active = true;
+    const older = client.loadAll(sources, { refresh: true, canPublish: () => active });
+
+    try {
+      await firstStarted.promise;
+      const newer = await client.loadAll(sources, { refresh: true });
+      expect(newer.packages.map(({ resolvedSha }) => resolvedSha)).toEqual([SHA_2]);
+      active = false;
+    } finally {
+      previousResponse.resolve(textResponse(200, [createSnapshot()]));
+    }
+
+    const result = await older;
+    expect(result.superseded).toBe(true);
+    expect(result.packages.map(({ resolvedSha }) => resolvedSha)).toEqual([SHA_2]);
+    expect(client.readCache().packages["github.com/owner/package"].resolvedSha).toBe(SHA_2);
+  });
+
+  it("lets a viable earlier refresh publish after a later refresh is cancelled before any record", async () => {
+    const catalogUrl = "https://catalog.test/index.json";
+    const earlierResponse = Promise.withResolvers();
+    const laterResponse = Promise.withResolvers();
+    const fetchImpl = jasmine
+      .createSpy("fetchImpl")
+      .and.returnValues(
+        Promise.resolve(textResponse(200, [createSnapshot()])),
+        earlierResponse.promise,
+        laterResponse.promise,
+      );
+    const client = new PackageCatalogClient({ fetchImpl, storage: createStorage() });
+    await client.loadAll([catalogUrl], { refresh: true });
+    const earlier = client.loadAll([catalogUrl], { refresh: true });
+
+    try {
+      await conditionPromise(() => fetchImpl.calls.count() === 2);
+      const controller = new AbortController();
+      const onRecord = jasmine.createSpy("onRecord");
+      const later = client.loadAll([catalogUrl], {
+        refresh: true,
+        signal: controller.signal,
+        onRecord,
+      });
+      await conditionPromise(() => fetchImpl.calls.count() === 3);
+      controller.abort();
+      laterResponse.resolve(textResponse(200, [createSnapshot({ name: "cancelled-package" })]));
+      const cancelled = await later;
+      expect(onRecord).not.toHaveBeenCalled();
+      expect(cancelled.cancelled).toBe(true);
+      expect(cancelled.packages.map(({ resolvedSha }) => resolvedSha)).toEqual([SHA_1]);
+    } finally {
+      laterResponse.resolve(textResponse(200, []));
+      earlierResponse.resolve(
+        textResponse(200, [createSnapshot({ sha: SHA_2, version: "2.0.0" })]),
+      );
+    }
+
+    const result = await earlier;
+    expect(result.superseded).toBe(false);
+    expect(client.readCache().packages["github.com/owner/package"].resolvedSha).toBe(SHA_2);
   });
 
   it("merges provenance and keeps the first catalog selector", async () => {
