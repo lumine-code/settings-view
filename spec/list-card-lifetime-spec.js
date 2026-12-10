@@ -9,7 +9,7 @@ describe("Settings package list card ownership", () => {
     manager = new (require(require("node:path").join(root, "package-manager")))();
     spyOn(manager, "getAvatarCache").and.returnValue({ avatar() {} });
     spyOn(manager, "getInstalled").and.resolveTo({ dev: [], core: [], user: [], git: [] });
-    spyOn(manager, "getOutdated").and.resolveTo({});
+    spyOn(manager, "getOutdated").and.resolveTo([]);
     settings = new (require(require("node:path").join(root, "settings-view")))();
     panels = [];
   });
@@ -52,6 +52,19 @@ describe("Settings package list card ownership", () => {
       expect(create).not.toHaveBeenCalled();
     });
   }
+  it("keeps the installed list available when checking for updates fails", async () => {
+    const error = new Error("Update check failed");
+    manager.getOutdated.and.rejectWith(error);
+    const report = spyOn(console, "error");
+    const Panel = require(require("node:path").join(root, "installed-packages-panel"));
+    const panel = new Panel(settings, manager);
+    panels.push(panel);
+
+    await conditionPromise(() => report.calls.count() === 1 && panel.packages != null);
+    expect(report).toHaveBeenCalledOnceWith(error.message, error.stack);
+    expect(panel.availableUpdates).toEqual([]);
+    expect(panel.packages.installed).toEqual([]);
+  });
   it("ignores a copied pending theme configuration update after the actual panel closes", async () => {
     const Panel = require(require("node:path").join(root, "themes-panel"));
     const panel = new Panel(settings, manager);

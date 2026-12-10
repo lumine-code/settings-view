@@ -237,16 +237,24 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
     if (this.destroyed) return;
     const requestGeneration = (this.packageLoadRequestGeneration || 0) + 1;
     this.packageLoadRequestGeneration = requestGeneration;
-    this.packageManager.getOutdated().then((packages) => {
-      if (this.destroyed || requestGeneration !== this.packageLoadRequestGeneration) return;
-      this.availableUpdates = packages;
-      this.displayPackageUpdates(packages);
-    });
+    const isCurrent = () =>
+      !this.destroyed && requestGeneration === this.packageLoadRequestGeneration;
+    const reportError = (error) => {
+      if (isCurrent()) console.error(error.message, error.stack);
+    };
+    this.packageManager
+      .getOutdated()
+      .then((packages) => {
+        if (!isCurrent()) return;
+        this.availableUpdates = packages;
+        this.displayPackageUpdates(packages);
+      })
+      .catch(reportError);
 
     return this.packageManager
       .getInstalled()
       .then((packages) => {
-        if (this.destroyed || requestGeneration !== this.packageLoadRequestGeneration) return;
+        if (!isCurrent()) return;
         this.packages = this.sortPackages(this.filterPackages(packages));
 
         this.refs.installedLoadingArea.remove();
@@ -263,9 +271,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
 
         this.matchPackages();
       })
-      .catch((error) => {
-        console.error(error.message, error.stack);
-      });
+      .catch(reportError);
   }
 
   displayPackageUpdates(updates) {
