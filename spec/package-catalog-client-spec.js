@@ -842,6 +842,94 @@ describe("PackageCatalogClient", function () {
     ]);
   });
 
+  it("waits for IPC cancellation to be acknowledged before committing a partial catalog", async () => {
+    const catalogUrl = "https://catalog.test/index.json";
+    const pendingUrl = "https://additional.catalog.test/index.json";
+    const controller = new AbortController();
+    const cancelRequested = Promise.withResolvers();
+    const acknowledgeCancellation = Promise.withResolvers();
+    const previous = {
+      schemaVersion: 2,
+      catalogSources: [catalogUrl],
+      lastFetch: 123,
+      packages: {
+        "github.com/owner/cached": {
+          name: "cached-package",
+          originKey: "github.com/owner/cached",
+          catalogSources: [catalogUrl],
+        },
+      },
+    };
+    const cacheService = jasmine.createSpy("cacheService").and.callFake(async (request) => {
+      switch (request.type) {
+        case "read":
+          return previous;
+        case "begin":
+          return true;
+        case "cancel":
+          cancelRequested.resolve();
+          return acknowledgeCancellation.promise;
+        case "commit":
+          return {
+            published: true,
+            cache: {
+              ...previous,
+              packages: { ...previous.packages, ...request.packages },
+            },
+          };
+        default:
+          throw new Error(`Unexpected cache IPC request: ${request.type}`);
+      }
+    });
+    const client = new PackageCatalogClient({
+      cacheService,
+      fetchImpl: createFetch({
+        [catalogUrl]: [
+          createSnapshot({ name: "completed-package", repository: "owner/completed" }),
+        ],
+        [pendingUrl]: [createSnapshot({ name: "late-package", repository: "owner/late" })],
+      }),
+    });
+    const loading = client.loadAll([catalogUrl, pendingUrl], {
+      refresh: true,
+      signal: controller.signal,
+      onRecord: () => controller.abort(),
+    });
+    const requests = () => cacheService.calls.allArgs().map(([request]) => request);
+
+    try {
+      await Promise.race([
+        cancelRequested.promise,
+        loading.then(() => {
+          throw new Error("Refresh finished before sending IPC cancellation");
+        }),
+      ]);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(requests().map(({ type }) => type)).toEqual(["read", "begin", "cancel"]);
+      const [, begin, cancel] = requests();
+      expect(begin.sources).toEqual([catalogUrl, pendingUrl]);
+      expect(cancel.id).toBe(begin.id);
+
+      acknowledgeCancellation.resolve(true);
+      const result = await loading;
+      expect(requests().map(({ type }) => type)).toEqual(["read", "begin", "cancel", "commit"]);
+      const commit = requests().at(-1);
+      expect(commit.id).toBe(begin.id);
+      expect(commit.cancelled).toBe(true);
+      expect(Object.keys(commit.packages)).toEqual(["github.com/owner/completed"]);
+      expect(result.cancelled).toBe(true);
+      expect(result.lastFetch).toBe(123);
+      expect(result.pendingSources).toEqual([pendingUrl]);
+      expect(result.packages.map(({ name }) => name).sort()).toEqual([
+        "cached-package",
+        "completed-package",
+      ]);
+    } finally {
+      acknowledgeCancellation.resolve(true);
+      await loading;
+    }
+  });
+
   it("returns older loads to their own callers without overwriting a newer published catalog", async () => {
     const first = "https://first.catalog.test/index.json";
     const second = "https://second.catalog.test/index.json";

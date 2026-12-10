@@ -522,6 +522,7 @@ module.exports = class InstallPanel {
     const load = this.catalogLoad;
     this.catalogLoad = null;
     load?.cancelRender();
+    load?.publicationController.abort();
     load?.controller.abort();
   }
 
@@ -556,7 +557,8 @@ module.exports = class InstallPanel {
       }
     };
     const controller = new AbortController();
-    const load = { controller, cancelRender, refresh };
+    const publicationController = new AbortController();
+    const load = { controller, publicationController, cancelRender, refresh };
     this.catalogLoad = load;
     const flushRender = () => {
       cancelRender();
@@ -582,6 +584,7 @@ module.exports = class InstallPanel {
         refresh,
         cacheOnly,
         signal: controller.signal,
+        publicationSignal: publicationController.signal,
         canPublish: current,
         onProgress: ({ processed, total, errors }) => {
           if (!current()) return;
