@@ -1,9 +1,9 @@
-const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
+const { Disposable } = require("lumine");
 
 describe("Snippet Copy serialization", () => {
-  let directory, temporaryRoot, view, entry, extension;
+  const directory = path.join(__dirname, "fixtures", "language-test");
+  let view, entry, extension;
 
   beforeEach(async () => {
     jasmine.useRealClock();
@@ -11,29 +11,28 @@ describe("Snippet Copy serialization", () => {
       spyOn(lumine.shell, method).and.returnValue(Promise.resolve());
     spyOn(lumine.application, "openWindow").and.returnValue(Promise.resolve());
     spyOn(lumine.clipboard, "write");
-    temporaryRoot = fs.realpathSync.native(os.tmpdir());
-    directory = fs.realpathSync.native(
-      fs.mkdtempSync(path.join(temporaryRoot, "snippet-copy-roundtrip-")),
-    );
     extension = ".json";
     entry = { name: "Fraction", selector: ".source.latex", prefix: "frac", body: "fraction" };
-    await lumine.packages.activatePackage("snippets");
-    await conditionPromise(
-      () => lumine.packages.getLoadedPackage("snippets").mainModule.loaded,
-      "current snippet generation load",
-    );
-    await lumine.packages.activatePackage("settings-view");
-    const PackageSnippetsView = require("../lib/package-snippets-view");
+    const pack = await lumine.packages.activatePackage("settings-view");
+    const PackageSnippetsView = require(path.join(pack.path, "lib", "package-snippets-view"));
+    const service = {
+      bundledSnippetsLoaded: () => true,
+      onDidLoadSnippets: () => new Disposable(),
+      getUserSnippetsPath: () => path.join(directory, `snippets${extension}`),
+      getUnparsedSnippets: () => [
+        {
+          name: path.join(directory, "snippets", "main.json"),
+          properties: { snippets: { owned: entry } },
+        },
+      ],
+    };
     view = new PackageSnippetsView(
       { name: "owned-snippet-copy", path: directory },
       {
-        getUserSnippetsPath: () => path.join(directory, `snippets${extension}`),
-        getSnippets: () => [
-          {
-            name: path.join(directory, "snippets", "main.json"),
-            properties: { snippets: { owned: entry } },
-          },
-        ],
+        observe(callback) {
+          callback(service);
+          return new Disposable();
+        },
       },
     );
     jasmine.attachToDOM(view.element);
@@ -43,18 +42,7 @@ describe("Snippet Copy serialization", () => {
     );
   });
 
-  afterEach(async () => {
-    await view?.destroy();
-    const relative = path.relative(temporaryRoot, fs.realpathSync.native(directory));
-    if (
-      !relative ||
-      path.isAbsolute(relative) ||
-      relative === ".." ||
-      relative.startsWith(`..${path.sep}`)
-    )
-      throw new Error("Unsafe snippet copy cleanup");
-    fs.rmSync(directory, { recursive: true, force: true });
-  });
+  afterEach(() => view?.destroy());
 
   async function copy() {
     view.updateSnippetsView();
@@ -62,7 +50,6 @@ describe("Snippet Copy serialization", () => {
       () => view.element.querySelector(".snippet-copy-btn"),
       "current Copy button",
     );
-    await new Promise((resolve) => setImmediate(resolve));
     view.element.querySelector(".snippet-copy-btn").click();
     expect(lumine.clipboard.write).toHaveBeenCalledTimes(1);
     const text = lumine.clipboard.write.calls.mostRecent().args[0];

@@ -172,23 +172,21 @@ describe("SettingsView", function () {
   });
 
   describe("service lifecycle", () => {
-    it("restores the fallback snippets provider when the service edge disappears", () => {
-      const fallback = settingsView.snippetsProvider.getSnippets;
-      const fallbackPath = settingsView.snippetsProvider.getUserSnippetsPath;
-      const snippets = {
-        getUnparsedSnippets: jasmine.createSpy("get snippets").and.returnValue(["service"]),
-        getUserSnippetsPath: jasmine
-          .createSpy("get user snippets path")
-          .and.returnValue("C:/snippets.json"),
-      };
+    it("does not rebind observers when another edge still supplies the same Snippets service", () => {
+      const observed = jasmine.createSpy("observe Snippets service");
+      const observation = settingsView.snippetsProvider.observe(observed);
+      const fallback = observed.calls.mostRecent().args[0];
+      observed.calls.reset();
+      const snippets = {};
 
-      const registration = main.consumeSnippets(snippets);
-      expect(settingsView.snippetsProvider.getSnippets()).toEqual(["service"]);
-      expect(settingsView.snippetsProvider.getUserSnippetsPath()).toBe("C:/snippets.json");
+      const first = main.consumeSnippets(snippets);
+      const second = main.consumeSnippets(snippets);
+      first.dispose();
+      expect(observed.calls.allArgs()).toEqual([[snippets]]);
 
-      registration.dispose();
-      expect(settingsView.snippetsProvider.getSnippets).toBe(fallback);
-      expect(settingsView.snippetsProvider.getUserSnippetsPath).toBe(fallbackPath);
+      second.dispose();
+      expect(observed.calls.allArgs()).toEqual([[snippets], [fallback]]);
+      observation.dispose();
     });
   });
 

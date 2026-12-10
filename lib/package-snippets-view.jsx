@@ -9,11 +9,11 @@ module.exports = class PackageSnippetsView {
   constructor(pack, snippetsProvider) {
     this.pack = pack;
     this.namespace = this.pack.name;
-    this.snippetsProvider = snippetsProvider;
     this.packagePath = path.join(pack.path, path.sep);
     etch.initialize(this);
-    this.disposables = new CompositeDisposable();
-    this.updateSnippetsView();
+    this.snippetsSource = null;
+    this.disposables = new CompositeDisposable(new Disposable(() => this.rowDisposables.dispose()));
+    this.renderSnippets([]);
 
     const packagesWithSnippetsDisabled =
       lumine.config.get("core.packagesWithSnippetsDisabled") || [];
@@ -36,11 +36,18 @@ module.exports = class PackageSnippetsView {
         this.refs.snippetToggle.removeEventListener("change", changeHandler);
       }),
     );
+
+    const observation = snippetsProvider?.observe?.((service) => this.observeSnippets(service));
+    if (observation) this.disposables.add(observation);
   }
 
   destroy() {
+    if (this.disposables.disposed) return this.destruction;
+    const source = this.snippetsSource;
+    this.snippetsSource = null;
+    source?.readiness?.dispose();
     this.disposables.dispose();
-    return etch.destroy(this);
+    return (this.destruction = etch.destroy(this));
   }
 
   update() {}
@@ -95,9 +102,9 @@ module.exports = class PackageSnippetsView {
     );
   }
 
-  getSnippetProperties() {
+  getSnippetProperties(service) {
     const packageProperties = {};
-    for (const { name, properties } of this.snippetsProvider.getSnippets()) {
+    for (const { name, properties } of service.getUnparsedSnippets()) {
       if (name && name.indexOf && name.indexOf(this.packagePath) === 0) {
         const object = properties.snippets != null ? properties.snippets : {};
         for (let key in object) {
@@ -118,107 +125,140 @@ module.exports = class PackageSnippetsView {
     });
   }
 
-  async getSnippets(callback) {
-    try {
-      await lumine.packages.requestService("snippets", "^1.0.0");
-    } catch (error) {
-      lumine.notifications.addError("Unable to load snippets", {
-        detail: error.message,
-        dismissable: true,
+  observeSnippets(service) {
+    if (this.disposables.disposed || this.snippetsSource?.service === service) return;
+    const previous = this.snippetsSource;
+    const source = service ? { service, readiness: null } : null;
+    this.snippetsSource = source;
+    previous?.readiness?.dispose();
+    this.renderSnippets([]);
+    if (!source) return;
+
+    // Keep inventory work out of service registration and the provider's load event.
+    let refreshQueued = false;
+    const refresh = () => {
+      if (refreshQueued || this.snippetsSource !== source) return;
+      refreshQueued = true;
+      queueMicrotask(() => {
+        if (this.snippetsSource !== source) return;
+        source.readiness?.dispose();
+        source.readiness = null;
+        this.updateSnippetsView();
       });
-      callback([]);
-      return;
-    }
-    const snippetsPackage = lumine.packages.getLoadedPackage("snippets");
-    const snippetsModule = snippetsPackage ? snippetsPackage.mainModule : null;
-    if (snippetsModule) {
-      if (snippetsModule.loaded) {
-        callback(this.getSnippetProperties());
-      } else {
-        snippetsModule.onDidLoadSnippets(() => callback(this.getSnippetProperties()));
+    };
+
+    try {
+      if (!service.bundledSnippetsLoaded()) {
+        const readiness = service.onDidLoadSnippets?.(refresh);
+        if (this.snippetsSource !== source) {
+          readiness?.dispose();
+          return;
+        }
+        source.readiness = readiness;
       }
-    } else {
-      callback([]);
+      if (service.bundledSnippetsLoaded()) refresh();
+    } catch (error) {
+      if (this.snippetsSource === source) this.notifySnippetError(error);
     }
   }
 
   updateSnippetsView() {
+    if (this.disposables.disposed) return;
+    const source = this.snippetsSource;
+    const service = source?.service;
+    let snippets = [];
+    try {
+      if (service?.bundledSnippetsLoaded()) snippets = this.getSnippetProperties(service);
+    } catch (error) {
+      if (this.snippetsSource === source) this.notifySnippetError(error);
+    }
+    if (this.snippetsSource === source) this.renderSnippets(snippets);
+  }
+
+  notifySnippetError(error) {
+    lumine.notifications.addError("Unable to load snippets", {
+      detail: error.message,
+      dismissable: true,
+    });
+  }
+
+  renderSnippets(snippets) {
     const packagesWithSnippetsDisabled =
       lumine.config.get("core.packagesWithSnippetsDisabled") || [];
     const snippetsDisabled = packagesWithSnippetsDisabled.includes(this.namespace);
 
-    this.getSnippets((snippets) => {
-      this.refs.snippets.innerHTML = "";
+    this.rowDisposables?.dispose();
+    this.rowDisposables = new CompositeDisposable();
+    this.refs.snippets.innerHTML = "";
 
-      let anyWithCommand = snippets.some((s) => "command" in s);
+    const anyWithCommand = snippets.some((s) => "command" in s);
 
-      if (snippetsDisabled) {
-        this.refs.snippets.classList.add("text-subtle");
-      } else {
-        this.refs.snippets.classList.remove("text-subtle");
+    if (snippetsDisabled) {
+      this.refs.snippets.classList.add("text-subtle");
+    } else {
+      this.refs.snippets.classList.remove("text-subtle");
+    }
+
+    for (let { body, bodyText, command, name, packageName, prefix, selector } of snippets) {
+      if (name == null) {
+        name = "";
       }
 
-      for (let { body, bodyText, command, name, packageName, prefix, selector } of snippets) {
-        if (name == null) {
-          name = "";
-        }
-
-        if (prefix == null) {
-          prefix = "";
-        }
-
-        if (body == null) {
-          body = bodyText || "";
-        }
-
-        if (selector == null) {
-          selector = "";
-        }
-
-        let commandName = "";
-        if (packageName && command) {
-          commandName = `${packageName}:${command}`;
-        }
-
-        const row = document.createElement("tr");
-
-        const prefixTd = document.createElement("td");
-        prefixTd.classList.add("snippet-prefix");
-        prefixTd.textContent = prefix;
-        row.appendChild(prefixTd);
-
-        const commandTd = document.createElement("td");
-        commandTd.textContent = commandName;
-        row.appendChild(commandTd);
-        commandTd.style.display = anyWithCommand ? "" : "none";
-
-        const nameTd = document.createElement("td");
-        nameTd.textContent = name;
-        row.appendChild(nameTd);
-
-        const scopeTd = document.createElement("td");
-        scopeTd.classList.add("snippet-scope-name");
-        scopeTd.textContent = selector;
-        row.appendChild(scopeTd);
-
-        const bodyTd = document.createElement("td");
-        bodyTd.classList.add("snippet-body");
-        row.appendChild(bodyTd);
-
-        this.refs.snippets.appendChild(row);
-        this.createButtonsForSnippetRow(bodyTd, { body, prefix, scope: selector, name, command });
+      if (prefix == null) {
+        prefix = "";
       }
 
-      if (this.refs.snippets.children.length > 0) {
-        this.element.style.display = "";
-      } else {
-        this.element.style.display = "none";
+      if (body == null) {
+        body = bodyText || "";
       }
 
-      // The “Command” column should only be shown if at least one snippet is
-      // mapped to a command name.
-      this.refs.headingCommand.style.display = anyWithCommand ? "" : "none";
-    });
+      if (selector == null) {
+        selector = "";
+      }
+
+      let commandName = "";
+      if (packageName && command) {
+        commandName = `${packageName}:${command}`;
+      }
+
+      const row = document.createElement("tr");
+
+      const prefixTd = document.createElement("td");
+      prefixTd.classList.add("snippet-prefix");
+      prefixTd.textContent = prefix;
+      row.appendChild(prefixTd);
+
+      const commandTd = document.createElement("td");
+      commandTd.textContent = commandName;
+      row.appendChild(commandTd);
+      commandTd.style.display = anyWithCommand ? "" : "none";
+
+      const nameTd = document.createElement("td");
+      nameTd.textContent = name;
+      row.appendChild(nameTd);
+
+      const scopeTd = document.createElement("td");
+      scopeTd.classList.add("snippet-scope-name");
+      scopeTd.textContent = selector;
+      row.appendChild(scopeTd);
+
+      const bodyTd = document.createElement("td");
+      bodyTd.classList.add("snippet-body");
+      row.appendChild(bodyTd);
+
+      this.refs.snippets.appendChild(row);
+      this.createButtonsForSnippetRow(bodyTd, { body, prefix, scope: selector, name, command });
+    }
+
+    if (this.refs.snippets.children.length > 0) {
+      this.element.style.display = "";
+    } else {
+      this.element.style.display = "none";
+    }
+
+    // The “Command” column should only be shown if at least one snippet is
+    // mapped to a command name.
+    this.refs.headingCommand.style.display = anyWithCommand ? "" : "none";
   }
 
   createButtonsForSnippetRow(td, { scope, body, name, prefix, command }) {
@@ -240,16 +280,19 @@ module.exports = class PackageSnippetsView {
       class: "snippet-body-tooltip",
     });
 
-    this.disposables.add(tooltip);
-
     copyButton.setAttribute("type", "button");
     copyButton.textContent = "Copy";
     copyButton.classList.add("btn", "snippet-copy-btn");
 
-    copyButton.addEventListener("click", (event) => {
+    const copy = (event) => {
       event.preventDefault();
       return this.writeSnippetToClipboard({ scope, body, name, prefix, command });
-    });
+    };
+    copyButton.addEventListener("click", copy);
+    this.rowDisposables.add(
+      tooltip,
+      new Disposable(() => copyButton.removeEventListener("click", copy)),
+    );
 
     buttonContainer.appendChild(viewButton);
     buttonContainer.appendChild(copyButton);
@@ -258,7 +301,7 @@ module.exports = class PackageSnippetsView {
   }
 
   writeSnippetToClipboard({ scope, body, name, prefix, command }) {
-    const extension = path.extname(this.snippetsProvider.getUserSnippetsPath());
+    const extension = path.extname(this.snippetsSource.service.getUserSnippetsPath());
     const snippet = {
       ...(prefix ? { prefix } : {}),
       ...(command ? { command } : {}),

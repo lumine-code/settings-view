@@ -16,16 +16,34 @@ const PackageKeymapView = require("../lib/package-keymap-view");
 const PackageSnippetsView = require("../lib/package-snippets-view");
 const _ = require("@lumine-code/underscore-plus");
 
-let SnippetsProvider = {
-  getSnippets() {
-    return lumine.config.scopedSettingsStore.propertySets;
-  },
-};
+const { Disposable } = require("lumine");
 
-const activateSnippets = () => {
-  const workspaceCopy = path.resolve(__dirname, "..", "..", "snippets");
-  return lumine.packages.activatePackage(fs.existsSync(workspaceCopy) ? workspaceCopy : "snippets");
-};
+const languageFixture = path.join(__dirname, "fixtures", "language-test");
+
+function fixtureSnippetsProvider(getUserSnippetsPath) {
+  const snippets = ["bar.json", "foo.json"].map((filename) => {
+    const name = path.join(languageFixture, "snippets", filename);
+    const snippets = {};
+    for (const [selector, entries] of Object.entries(JSON.parse(fs.readFileSync(name, "utf8")))) {
+      for (const [name, entry] of Object.entries(entries)) {
+        snippets[name] = { ...entry, name, selector, packageName: "language-test" };
+      }
+    }
+    return { name, properties: { snippets } };
+  });
+  const service = {
+    bundledSnippetsLoaded: () => true,
+    onDidLoadSnippets: () => new Disposable(),
+    getUnparsedSnippets: () => snippets,
+    getUserSnippetsPath,
+  };
+  return {
+    observe(callback) {
+      callback(service);
+      return new Disposable();
+    },
+  };
+}
 
 describe("InstalledPackageView", function () {
   let packageCard;
@@ -57,12 +75,7 @@ describe("InstalledPackageView", function () {
         packageName: pack.name,
       },
     ]);
-    const view = new PackageDetailView(
-      pack,
-      new SettingsView(),
-      new PackageManager(),
-      SnippetsProvider,
-    );
+    const view = new PackageDetailView(pack, new SettingsView(), new PackageManager());
     const settingsPanels = view.element.querySelectorAll(".package-grammars .settings-panel");
 
     await conditionPromise(
@@ -81,249 +94,116 @@ describe("InstalledPackageView", function () {
     expect(settingsPanels[2]).toBeUndefined();
   });
 
-  it("displays the snippets registered by the package", async () => {
-    let snippetsTable = null;
-    let snippetsModule = null;
+  describe("with registered snippets", () => {
+    let pack, view, snippetsProvider;
+    let userSnippetsPath;
 
-    // Relies on behavior not present in the snippets package before 1.103.
-    const shouldRunScopeTest = parseFloat(lumine.application.getVersion()) >= 1.103;
+    beforeEach(async () => {
+      pack = await lumine.packages.activatePackage(languageFixture);
+      view = null;
+      userSnippetsPath = "snippets.json";
+      snippetsProvider = fixtureSnippetsProvider(() => userSnippetsPath);
+    });
 
-    await lumine.packages.activatePackage(path.join(__dirname, "fixtures", "language-test"));
+    afterEach(() => view?.destroy());
 
-    const p = await activateSnippets();
-    snippetsModule = p.mainModule;
-    if (snippetsModule.provideSnippets().getUnparsedSnippets == null) {
-      return;
-    }
-
-    SnippetsProvider = {
-      getSnippets() {
-        return snippetsModule.provideSnippets().getUnparsedSnippets();
-      },
-    };
-
-    await conditionPromise(() => {
-      return snippetsModule.provideSnippets().bundledSnippetsLoaded();
-    }, "snippets to load");
-
-    const pack = lumine.packages.getActivePackage("language-test");
-    const view = new PackageDetailView(
-      pack,
-      new SettingsView(),
-      new PackageManager(),
-      SnippetsProvider,
-    );
-    snippetsTable = view.element.querySelector(".package-snippets-table tbody");
-
-    await conditionPromise(() => {
-      return snippetsTable.children.length >= 2;
-    }, "snippets table children to contain 2 items");
-
-    expect(snippetsTable.querySelector("tr:nth-child(1) td:nth-child(1)").textContent).toBe("b");
-    if (shouldRunScopeTest) {
-      expect(snippetsTable.querySelector("tr:nth-child(1) td:nth-child(2)").textContent).toBe(
-        "language-test:sample-command",
-      );
-    }
-    expect(snippetsTable.querySelector("tr:nth-child(1) td:nth-child(3)").textContent).toBe("BAR");
-
-    if (shouldRunScopeTest) {
-      expect(snippetsTable.querySelector("tr:nth-child(1) td.snippet-scope-name").textContent).toBe(
-        ".source.b",
-      );
-    }
-
-    expect(snippetsTable.querySelector("tr:nth-child(2) td:nth-child(1)").textContent).toBe("f");
-
-    //if (shouldRunScopeTest) { # TODO FIX
-    //  expect(
-    //    snippetsTable.querySelector('tr:nth-child(1) td:nth-child(2)').textContent
-    //  ).toBe('');
-    //}
-    expect(snippetsTable.querySelector("tr:nth-child(2) td:nth-child(3)").textContent).toBe("FOO");
-
-    if (shouldRunScopeTest) {
-      expect(snippetsTable.querySelector("tr:nth-child(2) td.snippet-scope-name").textContent).toBe(
-        ".source.a, .source.aa",
-      );
-    }
-  });
-
-  describe("when a snippet body is viewed", () =>
-    it("shows a tooltip", async () => {
-      let view;
-      let snippetsTable = null;
-      let snippetsModule = null;
-
-      await lumine.packages.activatePackage(path.join(__dirname, "fixtures", "language-test"));
-
-      const p = await activateSnippets();
-      snippetsModule = p.mainModule;
-      if (snippetsModule.provideSnippets().getUnparsedSnippets == null) {
-        return;
-      }
-
-      SnippetsProvider = {
-        getSnippets() {
-          return snippetsModule.provideSnippets().getUnparsedSnippets();
-        },
-      };
-
-      await conditionPromise(() => {
-        return snippetsModule.provideSnippets().bundledSnippetsLoaded();
-      }, "snippets to load");
-
-      const pack = lumine.packages.getActivePackage("language-test");
+    it("displays the trigger, command, name and scope for each snippet", async () => {
       view = new PackageDetailView(
         pack,
         new SettingsView(),
         new PackageManager(),
-        SnippetsProvider,
+        snippetsProvider,
       );
-      snippetsTable = view.element.querySelector(".package-snippets-table tbody");
-
-      await conditionPromise(
-        () => snippetsTable.children.length >= 2,
-        "snippets table children to contain 2 items",
+      await Promise.resolve();
+      const table = view.element.querySelector(".package-snippets-table");
+      const rows = Array.from(table.querySelectorAll("tbody tr"));
+      const details = rows.map((row) =>
+        Array.from(row.cells)
+          .slice(0, 4)
+          .map((cell) => cell.textContent),
       );
 
-      expect(view.element.ownerDocument.querySelector(".snippet-body-tooltip")).not.toExist();
-
-      view.element
-        .querySelector(
-          ".package-snippets-table tbody tr:nth-child(1) td.snippet-body .snippet-view-btn",
-        )
-        .click();
-
-      expect(view.element.ownerDocument.querySelector(".snippet-body-tooltip")).toExist();
-    }));
-
-  // Relies on behavior not present in the snippets package before 1.33.
-  // TODO: These tests should always run once 1.33 is released.
-  if (parseFloat(lumine.application.getVersion()) >= 1.33) {
-    describe("when a snippet is copied", () => {
-      let pack, card;
-      let snippetsTable = null;
-      let snippetsModule = null;
-
-      beforeEach(async () => {
-        await lumine.packages.activatePackage(path.join(__dirname, "fixtures", "language-test"));
-
-        const p = await activateSnippets();
-        snippetsModule = p.mainModule;
-        if (snippetsModule.provideSnippets().getUnparsedSnippets == null) {
-          return;
-        }
-
-        SnippetsProvider = {
-          getSnippets() {
-            return snippetsModule.provideSnippets().getUnparsedSnippets();
-          },
-          getUserSnippetsPath: () => snippetsModule.getUserSnippetsPath(),
-        };
-
-        await conditionPromise(() => {
-          return snippetsModule.provideSnippets().bundledSnippetsLoaded();
-        }, "snippets to load");
-
-        pack = lumine.packages.getActivePackage("language-test");
-        card = new PackageSnippetsView(pack, SnippetsProvider);
-        snippetsTable = card.element.querySelector(".package-snippets-table tbody");
-
-        await conditionPromise(
-          () => snippetsTable.children.length >= 2,
-          "snippets table children to contain 2 items",
-        );
-      });
-
-      describe("when the snippets file ends in .cson", () =>
-        it("writes a CSON snippet to the clipboard", () => {
-          spyOn(SnippetsProvider, "getUserSnippetsPath").and.returnValue("snippets.cson");
-          card.element
-            .querySelector(
-              ".package-snippets-table tbody tr:nth-child(1) td.snippet-body .snippet-copy-btn",
-            )
-            .click();
-          expect(lumine.clipboard.read().replace(/\r\n/g, "\n")).toBe(`\
-\n'.b.source':
-  'BAR':
-    'prefix': 'b'
-    'body': 'bar?\\nline two'\n\
-`);
-        }));
-
-      describe("when the snippets file ends in .json", () =>
-        it("writes a JSON snippet to the clipboard", () => {
-          spyOn(SnippetsProvider, "getUserSnippetsPath").and.returnValue("snippets.json");
-          card.element
-            .querySelector(
-              ".package-snippets-table tbody tr:nth-child(1) td.snippet-body .btn:nth-child(2)",
-            )
-            .click();
-          expect(lumine.clipboard.read().replace(/\r\n/g, "\n")).toBe(`\
-\n  ".b.source": {
-    "BAR": {
-      "prefix": "b",
-      "body": "bar?\\nline two"
-    }
-  }\n\
-`);
-        }));
+      expect(details).toEqual([
+        ["b", "language-test:sample-command", "BAR", ".source.b"],
+        ["f", "", "FOO", ".source.a, .source.aa"],
+      ]);
+      expect(table.tHead.rows[0].cells[1].style.display).toBe("");
     });
-  }
 
-  describe("when the snippets toggle is clicked", () =>
-    it("sets the packagesWithSnippetsDisabled config to include the package name", async () => {
-      await lumine.packages.activatePackage(path.join(__dirname, "fixtures", "language-test"));
+    it("shows a tooltip with the snippet body", async () => {
+      view = new PackageDetailView(
+        pack,
+        new SettingsView(),
+        new PackageManager(),
+        snippetsProvider,
+      );
+      jasmine.attachToDOM(view.element);
+      const tooltip = () => document.querySelector(".snippet-body-tooltip");
+      await Promise.resolve();
 
-      const { mainModule: snippetsModule } = await activateSnippets();
-      SnippetsProvider = {
-        getSnippets() {
-          return snippetsModule.provideSnippets().getUnparsedSnippets();
+      expect(tooltip()).not.toExist();
+      view.element.querySelector(".snippet-view-btn").click();
+
+      expect(tooltip()?.textContent).toContain("bar?\nline two");
+    });
+
+    it("copies a snippet as a JSON property fragment for a JSON snippets file", async () => {
+      view = new PackageSnippetsView(pack, snippetsProvider);
+      spyOn(lumine.clipboard, "write");
+      await Promise.resolve();
+
+      view.element.querySelector(".snippet-copy-btn").click();
+      const text = lumine.clipboard.write.calls.mostRecent().args[0];
+
+      expect(JSON.parse(`{${text}}`)).toEqual({
+        ".source.b": {
+          BAR: { prefix: "b", command: "sample-command", body: "bar?\nline two" },
         },
-      };
+      });
+    });
 
-      await conditionPromise(
-        () => snippetsModule.provideSnippets().bundledSnippetsLoaded(),
-        "the bundled snippets to load",
+    it("copies a snippet as CSON for a CSON snippets file", async () => {
+      userSnippetsPath = "snippets.cson";
+      view = new PackageSnippetsView(pack, snippetsProvider);
+      spyOn(lumine.clipboard, "write");
+      await Promise.resolve();
+
+      view.element.querySelector(".snippet-copy-btn").click();
+      const text = lumine.clipboard.write.calls.mostRecent().args[0];
+
+      expect(require("@lumine-code/season").parse(text)).toEqual({
+        ".source.b": {
+          BAR: { prefix: "b", command: "sample-command", body: "bar?\nline two" },
+        },
+      });
+    });
+
+    it("dims the snippets and updates the disabled packages when toggled", () => {
+      view = new PackageSnippetsView(pack, snippetsProvider);
+      jasmine.attachToDOM(view.element);
+
+      view.refs.snippetToggle.click();
+
+      expect(view.refs.snippetToggle.checked).toBe(false);
+      expect(lumine.config.get("core.packagesWithSnippetsDisabled")).toContain("language-test");
+      expect(view.refs.snippets.classList.contains("text-subtle")).toBe(true);
+
+      view.refs.snippetToggle.click();
+
+      expect(view.refs.snippetToggle.checked).toBe(true);
+      expect(lumine.config.get("core.packagesWithSnippetsDisabled") || []).not.toContain(
+        "language-test",
       );
-
-      const pack = lumine.packages.getActivePackage("language-test");
-      const card = new PackageSnippetsView(pack, SnippetsProvider);
-      jasmine.attachToDOM(card.element);
-
-      const disabledPackages = () => lumine.config.get("core.packagesWithSnippetsDisabled") || [];
-
-      card.refs.snippetToggle.click();
-      expect(card.refs.snippetToggle.checked).toBe(false);
-      expect(_.include(disabledPackages(), "language-test")).toBe(true);
-
-      await conditionPromise(
-        () => card.refs.snippets.classList.contains("text-subtle"),
-        "the snippets table to dim",
-      );
-
-      card.refs.snippetToggle.click();
-      expect(card.refs.snippetToggle.checked).toBe(true);
-      expect(_.include(disabledPackages(), "language-test")).toBe(false);
-
-      await conditionPromise(
-        () => !card.refs.snippets.classList.contains("text-subtle"),
-        "the snippets table to undim",
-      );
-    }));
+      expect(view.refs.snippets.classList.contains("text-subtle")).toBe(false);
+    });
+  });
 
   it("does not display keybindings from other platforms", async () => {
     let keybindingsTable;
     await lumine.packages.activatePackage(path.join(__dirname, "fixtures", "language-test"));
 
     const pack = lumine.packages.getActivePackage("language-test");
-    const view = new PackageDetailView(
-      pack,
-      new SettingsView(),
-      new PackageManager(),
-      SnippetsProvider,
-    );
+    const view = new PackageDetailView(pack, new SettingsView(), new PackageManager());
     keybindingsTable = view.element.querySelector(".package-keymap-table tbody");
     expect(keybindingsTable.children.length).toBe(1);
   });
@@ -400,12 +280,7 @@ describe("InstalledPackageView", function () {
 
       expect(lumine.packages.isPackageActive("status-bar")).toBe(true);
       const pack = lumine.packages.getLoadedPackage("status-bar");
-      const view = new PackageDetailView(
-        pack,
-        new SettingsView(),
-        new PackageManager(),
-        SnippetsProvider,
-      );
+      const view = new PackageDetailView(pack, new SettingsView(), new PackageManager());
       packageCard = view.element.querySelector(".package-card");
 
       // Trigger observeDisabledPackages() here
@@ -421,12 +296,7 @@ describe("InstalledPackageView", function () {
       lumine.packages.loadPackage("status-bar");
       expect(lumine.packages.isPackageActive("status-bar")).toBe(false);
       const pack = lumine.packages.getLoadedPackage("status-bar");
-      const view = new PackageDetailView(
-        pack,
-        new SettingsView(),
-        new PackageManager(),
-        SnippetsProvider,
-      );
+      const view = new PackageDetailView(pack, new SettingsView(), new PackageManager());
       const packageCard = view.element.querySelector(".package-card");
 
       // Trigger observeDisabledPackages() here
@@ -445,7 +315,7 @@ describe("InstalledPackageView", function () {
       const pack = lumine.packages.getLoadedPackage("package-with-config");
       expect(lumine.config.get("package-with-config.setting")).toBe("something");
       expect(pack.mainModule).toBeNull();
-      new PackageDetailView(pack, new SettingsView(), new PackageManager(), SnippetsProvider);
+      new PackageDetailView(pack, new SettingsView(), new PackageManager());
 
       expect(lumine.config.get("package-with-config.setting")).toBe("something");
       expect(pack.mainModule).toBeNull();
@@ -465,12 +335,7 @@ describe("InstalledPackageView", function () {
       const pack = lumine.packages.getLoadedPackage("package-with-readme");
       expect(pack.metadata.readme).toBe(normalizePackageDataReadmeError);
 
-      const view = new PackageDetailView(
-        pack,
-        new SettingsView(),
-        new PackageManager(),
-        SnippetsProvider,
-      );
+      const view = new PackageDetailView(pack, new SettingsView(), new PackageManager());
       expect(view.refs.sections.querySelector(".package-readme").textContent).not.toBe(
         normalizePackageDataReadmeError,
       );
