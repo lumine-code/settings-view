@@ -202,16 +202,11 @@ describe("ThemesPanel", function () {
     });
 
     it("adds newly installed themes to the list", async () => {
-      // installGitHubPackage now loads the freshly installed package itself (via
-      // its afterSwap hook → activateInstalledPackage); mirror that here so the
-      // new theme shows up the next time the panel reads getInstalled().
       spyOn(packageManager, "installGitHubPackage").and.callFake((pack) => {
-        packageManager.activateInstalledPackage(pack.name, { theme: "ui" });
-        return Promise.resolve({ name: pack.name, theme: "ui" });
+        const theme = { name: pack.name, theme: "ui" };
+        installed.user.push(theme);
+        return Promise.resolve(theme);
       });
-      spyOn(lumine.packages, "loadPackage").and.callFake((name) =>
-        installed.user.push({ name, theme: "ui" }),
-      );
 
       expect(panel.refs.installedCount.textContent.trim()).toBe("1");
       expect(

@@ -703,15 +703,19 @@ describe("PackageManager", function () {
     it("restores the previous lifecycle when removal fails and the package remains", async () => {
       const root = tempRoot("lumine-uninstall-remove-failure-");
       const packagePath = installedAt(root, "stubborn-package");
-      spyOn(lumine.packages, "getLoadedPackage").and.returnValue({
+      const original = {
         name: "stubborn-package",
         path: packagePath,
         metadata: {},
-      });
+      };
+      const restored = { ...original };
+      let loaded = original;
+      spyOn(lumine.packages, "getLoadedPackage").and.callFake(() => loaded);
       spyOn(lumine.packages, "getPackageLifecycleState").and.returnValue("loaded");
-      spyOn(lumine.packages, "unloadPackage").and.returnValue(Promise.resolve());
-      spyOn(lumine.packages, "isPackageLoaded").and.returnValue(false);
-      spyOn(lumine.packages, "reconcilePackage").and.returnValue(Promise.resolve({}));
+      spyOn(lumine.packages, "unloadPackage").and.callFake(async () => (loaded = null));
+      spyOn(lumine.packages, "getAvailablePackage").and.returnValue({ path: packagePath });
+      spyOn(lumine.packages, "loadPackage").and.callFake(() => (loaded = restored));
+      spyOn(lumine.packages, "restorePackageLifecycle").and.resolveTo(restored);
       spyOn(packageManager, "removePackageDir").and.returnValue(
         Promise.reject(new Error("directory is locked")),
       );
@@ -722,10 +726,7 @@ describe("PackageManager", function () {
         uninstallCallback,
       );
 
-      expect(lumine.packages.reconcilePackage).toHaveBeenCalledWith("stubborn-package", {
-        lifecycleState: "loaded",
-        packagePath,
-      });
+      expect(lumine.packages.restorePackageLifecycle).toHaveBeenCalledOnceWith(restored, "loaded");
       expect(uninstallCallback).toHaveBeenCalled();
       expect(uninstallCallback.calls.mostRecent().args[0].message).toBe("directory is locked");
       fs.removeSync(root);
@@ -800,6 +801,180 @@ describe("PackageManager", function () {
     });
   });
 
+  describe("native package rollback", () => {
+    const name = "settings-view-rollback-fixture";
+    let root, target, trace, pack, original, observer;
+
+    beforeEach(async () => {
+      jasmine.useRealClock();
+      root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "settings-native-rollback-")));
+      target = path.join(root, "installed-copy");
+      trace = path.join(root, "teardown.log");
+      pack = { name, installSource: "owner/repo", resolvedSha: "a".repeat(40) };
+      const metadata = {
+        name,
+        version: "1.0.0",
+        main: "main.js",
+        repository: "owner/repo",
+        engines: { lumine: "^1.0.0" },
+      };
+      const writeGeneration = (directory, generation) => {
+        fs.writeFileSync(path.join(directory, "package.json"), JSON.stringify(metadata));
+        fs.writeFileSync(path.join(directory, "generation"), generation);
+        fs.writeFileSync(
+          path.join(directory, "main.js"),
+          `const fs = require('node:fs');
+            const path = require('node:path');
+            module.exports = {
+              generation: ${JSON.stringify(generation)},
+              deactivate() {
+                const onDisk = fs.readFileSync(path.join(__dirname, 'generation'), 'utf8');
+                fs.appendFileSync(${JSON.stringify(trace)}, this.generation + ':' + onDisk + '\\n');
+              },
+            };`,
+        );
+      };
+      fs.mkdirSync(target);
+      writeGeneration(target, "original");
+      lumine.packages.packageDirPaths.push(root);
+      lumine.packages.refreshPackageIndex(target);
+      original = await lumine.packages.activatePackage(name);
+      const InstallationService = requireCore("package-installation-service");
+      spyOn(InstallationService.prototype, "fetchPackageFiles").and.callFake(async (stage) => {
+        writeGeneration(stage, "candidate");
+        return pack.resolvedSha;
+      });
+      spyOn(packageManager, "getLuminePackagesDirectory").and.returnValue(root);
+      spyOn(packageManager, "runProcess").and.resolveTo({ stdout: "" });
+    });
+
+    afterEach(async () => {
+      observer?.dispose();
+      observer = null;
+      if (lumine.packages.getLoadedPackage(name)) {
+        await lumine.packages.unloadPackage(name, { serialize: false });
+      }
+      const index = lumine.packages.packageDirPaths.indexOf(root);
+      if (index >= 0) lumine.packages.packageDirPaths.splice(index, 1);
+      if (root) fs.removeSync(root);
+      lumine.packages.refreshPackageIndex(target);
+    });
+
+    it("restores the original active package after an actual unload observer rejects", async () => {
+      const failure = new Error("observer failed after original unload");
+      observer = lumine.packages.onDidUnloadPackage((unloaded) => {
+        if (unloaded !== original) return;
+        expect(lumine.packages.getLoadedPackage(name)).toBeFalsy();
+        throw failure;
+      });
+
+      await expectAsync(packageManager.installGitHubPackage(pack)).toBeRejectedWith(failure);
+
+      const restored = lumine.packages.getActivePackage(name);
+      expect(restored).not.toBe(original);
+      expect(restored.path).toBe(target);
+      expect(restored.mainModule.generation).toBe("original");
+      expect(fs.readFileSync(path.join(target, "generation"), "utf8")).toBe("original");
+    });
+
+    it("restores the original package when an uninstall observer fails after unloading it", async () => {
+      const failure = new Error("observer failed during uninstall");
+      observer = lumine.packages.onDidUnloadPackage((unloaded) => {
+        if (unloaded !== original) return;
+        expect(lumine.packages.getLoadedPackage(name)).toBeFalsy();
+        throw failure;
+      });
+      let reported;
+
+      await packageManager.uninstall({ name, path: target }, (error) => (reported = error));
+
+      expect(reported).toBe(failure);
+      expect(fs.readFileSync(path.join(target, "generation"), "utf8")).toBe("original");
+      expect(lumine.packages.getActivePackage(name)?.mainModule.generation).toBe("original");
+    });
+
+    it("deactivates the failed candidate while its own installed files are readable", async () => {
+      const failure = new Error("candidate lifecycle failed after activation");
+      const activate = packageManager.activateInstalledPackage.bind(packageManager);
+      let candidate;
+      spyOn(packageManager, "activateInstalledPackage").and.callFake(async (...args) => {
+        candidate = await activate(...args);
+        expect(candidate.mainModule.generation).toBe("candidate");
+        throw failure;
+      });
+
+      await expectAsync(packageManager.installGitHubPackage(pack)).toBeRejectedWith(failure);
+
+      expect(fs.readFileSync(trace, "utf8").trim().split("\n")).toEqual([
+        "original:original",
+        "candidate:candidate",
+      ]);
+      const restored = lumine.packages.getActivePackage(name);
+      expect(restored).not.toBe(candidate);
+      expect(restored.mainModule.generation).toBe("original");
+      expect(fs.readFileSync(path.join(target, "generation"), "utf8")).toBe("original");
+    });
+
+    it("rolls back a candidate whose load observer rejects after publication", async () => {
+      const failure = new Error("observer failed after candidate load");
+      let candidate;
+      observer = lumine.packages.onDidLoadPackage((loaded) => {
+        if (
+          loaded.name !== name ||
+          fs.readFileSync(path.join(target, "generation"), "utf8") !== "candidate"
+        )
+          return;
+        candidate = loaded;
+        expect(lumine.packages.getLoadedPackage(name)).toBe(candidate);
+        throw failure;
+      });
+
+      await expectAsync(packageManager.installGitHubPackage(pack)).toBeRejectedWith(failure);
+
+      expect(candidate).toBeDefined();
+      const restored = lumine.packages.getActivePackage(name);
+      expect(restored).not.toBe(candidate);
+      expect(restored.mainModule.generation).toBe("original");
+    });
+
+    it("retains the backup if a different generation takes over the candidate slot", async () => {
+      const failure = new Error("candidate activation lost its ownership");
+      const activate = packageManager.activateInstalledPackage.bind(packageManager);
+      let intervening;
+      spyOn(packageManager, "activateInstalledPackage").and.callFake(async (...args) => {
+        const candidate = await activate(...args);
+        await lumine.packages.unloadPackage(name, { serialize: false });
+        intervening = await lumine.packages.activatePackage(name);
+        expect(intervening).not.toBe(candidate);
+        throw failure;
+      });
+
+      let rejected;
+      await packageManager.installGitHubPackage(pack).catch((error) => (rejected = error));
+
+      expect(rejected instanceof AggregateError).toBe(true);
+      expect(rejected.cause).toBe(failure);
+      expect(lumine.packages.getActivePackage(name)).toBe(intervening);
+      expect(fs.readFileSync(path.join(target, "generation"), "utf8")).toBe("candidate");
+      const recovery = fs.readdirSync(root).find((entry) => entry.startsWith(".lumine-recovery-"));
+      expect(recovery).toBeDefined();
+      expect(fs.readFileSync(path.join(root, recovery, "generation"), "utf8")).toBe("original");
+    });
+
+    it("leaves a restart-required replacement on disk without loading a new generation", async () => {
+      original.metadata.requiresRestartOnUpdate = true;
+      const unload = spyOn(lumine.packages, "unloadPackage").and.callThrough();
+      const activate = spyOn(packageManager, "activateInstalledPackage");
+
+      await packageManager.installGitHubPackage(pack);
+
+      expect(unload).toHaveBeenCalledOnceWith(name, { preserveModuleCache: true });
+      expect(activate).not.toHaveBeenCalled();
+      expect(lumine.packages.getLoadedPackage(name)).toBeFalsy();
+      expect(fs.readFileSync(path.join(target, "generation"), "utf8")).toBe("candidate");
+    });
+  });
+
   describe("::installGitHubPackage()", function () {
     function prepareLifecycleInstall() {
       const root = fs.realpathSync(
@@ -833,6 +1008,7 @@ describe("PackageManager", function () {
         name,
         originalManifest,
         original,
+        restored: { ...original },
         loaded: original,
         lifecycleState: "loaded",
         pack: {
@@ -843,7 +1019,8 @@ describe("PackageManager", function () {
         },
       };
       spyOn(lumine.packages, "getLoadedPackage").and.callFake(() => fixture.loaded);
-      spyOn(lumine.packages, "isPackageLoaded").and.callFake(() => fixture.loaded != null);
+      spyOn(lumine.packages, "getAvailablePackage").and.returnValue({ path: target });
+      spyOn(lumine.packages, "loadPackage").and.callFake(() => (fixture.loaded = fixture.restored));
       spyOn(lumine.packages, "getPackageLifecycleState").and.callFake(() => fixture.lifecycleState);
       return fixture;
     }
@@ -856,11 +1033,12 @@ describe("PackageManager", function () {
         fixture.lifecycleState = undefined;
         throw failure;
       });
-      spyOn(lumine.packages, "reconcilePackage").and.callFake(async (_name, { lifecycleState }) => {
-        fixture.loaded = fixture.original;
-        fixture.lifecycleState = lifecycleState;
-        return fixture.original;
-      });
+      spyOn(lumine.packages, "restorePackageLifecycle").and.callFake(
+        async (restored, lifecycleState) => {
+          fixture.lifecycleState = lifecycleState;
+          return restored;
+        },
+      );
       spyOn(packageManager, "activateInstalledPackage");
 
       try {
@@ -871,11 +1049,11 @@ describe("PackageManager", function () {
         expect(lumine.packages.unloadPackage).toHaveBeenCalledOnceWith(fixture.name, {
           preserveModuleCache: false,
         });
-        expect(lumine.packages.reconcilePackage).toHaveBeenCalledOnceWith(fixture.name, {
-          lifecycleState: "loaded",
-          packagePath: fixture.target,
-        });
-        expect(fixture.loaded).toBe(fixture.original);
+        expect(lumine.packages.restorePackageLifecycle).toHaveBeenCalledOnceWith(
+          fixture.restored,
+          "loaded",
+        );
+        expect(fixture.loaded).toBe(fixture.restored);
         expect(fixture.lifecycleState).toBe("loaded");
         expect(packageManager.activateInstalledPackage).not.toHaveBeenCalled();
         expect(fs.readFileSync(path.join(fixture.target, "package.json"), "utf8")).toBe(
@@ -904,17 +1082,19 @@ describe("PackageManager", function () {
           }
           if (unloadCount === 2) throw unloadFailure;
         });
-        spyOn(packageManager, "activateInstalledPackage").and.callFake(async () => {
-          fixture.loaded = { name: fixture.name, path: fixture.target, metadata: {} };
-          fixture.lifecycleState = "active";
-          throw activationFailure;
-        });
-        spyOn(lumine.packages, "reconcilePackage").and.callFake(
-          async (_name, { lifecycleState }) => {
+        spyOn(packageManager, "activateInstalledPackage").and.callFake(
+          async (_name, _metadata, state) => {
+            fixture.loaded = { name: fixture.name, path: fixture.target, metadata: {} };
+            state.candidate = fixture.loaded;
+            fixture.lifecycleState = "active";
+            throw activationFailure;
+          },
+        );
+        spyOn(lumine.packages, "restorePackageLifecycle").and.callFake(
+          async (restored, lifecycleState) => {
             if (scenario === "reconcile failed") throw reconcileFailure;
-            fixture.loaded = fixture.original;
             fixture.lifecycleState = lifecycleState;
-            return fixture.original;
+            return restored;
           },
         );
         let failure;
@@ -928,30 +1108,40 @@ describe("PackageManager", function () {
           expect(failure.errors[0]).toBe(activationFailure);
           expect(failure.cause).toBe(activationFailure);
           expect(lumine.packages.unloadPackage).toHaveBeenCalledTimes(2);
+          expect(lumine.packages.unloadPackage.calls.mostRecent().args).toEqual([
+            fixture.name,
+            { serialize: false },
+          ]);
           if (scenario === "unload incomplete") {
-            expect(lumine.packages.reconcilePackage).not.toHaveBeenCalled();
-            expect(failure.errors[1]).toBe(unloadFailure);
+            expect(lumine.packages.restorePackageLifecycle).not.toHaveBeenCalled();
+            expect(failure.errors).toEqual([activationFailure, unloadFailure]);
+            const recovery = fs
+              .readdirSync(fixture.root)
+              .find((entry) => entry.startsWith(".lumine-recovery-"));
+            expect(recovery).toBeDefined();
+            expect(fs.readFileSync(path.join(fixture.root, recovery, "package.json"), "utf8")).toBe(
+              fixture.originalManifest,
+            );
+            expect(fs.existsSync(path.join(fixture.target, "old-marker"))).toBe(false);
           } else {
-            expect(lumine.packages.reconcilePackage).toHaveBeenCalledOnceWith(fixture.name, {
-              lifecycleState: "loaded",
-              packagePath: fixture.target,
-            });
+            expect(lumine.packages.restorePackageLifecycle).toHaveBeenCalledOnceWith(
+              fixture.restored,
+              "loaded",
+            );
             if (scenario === "reconcile failed") {
-              expect(failure.errors[1] instanceof AggregateError).toBe(true);
-              expect(failure.errors[1].errors).toEqual([unloadFailure, reconcileFailure]);
-              expect(failure.errors[1].cause).toBe(unloadFailure);
+              expect(failure.errors).toEqual([activationFailure, unloadFailure, reconcileFailure]);
             } else {
-              expect(failure.errors[1]).toBe(unloadFailure);
-              expect(fixture.loaded).toBe(fixture.original);
+              expect(failure.errors).toEqual([activationFailure, unloadFailure]);
+              expect(fixture.loaded).toBe(fixture.restored);
               expect(fixture.lifecycleState).toBe("loaded");
             }
+            expect(fs.readFileSync(path.join(fixture.target, "package.json"), "utf8")).toBe(
+              fixture.originalManifest,
+            );
+            expect(fs.readFileSync(path.join(fixture.target, "old-marker"), "utf8")).toBe(
+              "original files",
+            );
           }
-          expect(fs.readFileSync(path.join(fixture.target, "package.json"), "utf8")).toBe(
-            fixture.originalManifest,
-          );
-          expect(fs.readFileSync(path.join(fixture.target, "old-marker"), "utf8")).toBe(
-            "original files",
-          );
         } finally {
           fs.removeSync(fixture.root);
         }
@@ -1015,41 +1205,70 @@ describe("PackageManager", function () {
     });
 
     it("starts a newly installed package through the ordinary bootstrap", async function () {
-      spyOn(lumine.packages, "loadPackage").and.returnValue({ name: "new-package" });
+      const pack = { name: "new-package", path: path.join(os.tmpdir(), "new-package") };
+      spyOn(lumine.packages, "getAvailablePackage").and.returnValue(pack);
+      spyOn(lumine.packages, "loadPackage").and.returnValue(pack);
       spyOn(lumine.packages, "isPackageDisabled").and.returnValue(false);
       spyOn(lumine.packages, "startPackage").and.returnValue(Promise.resolve());
 
-      const result = packageManager.activateInstalledPackage("new-package", { theme: false });
+      const result = packageManager.activateInstalledPackage(
+        pack.name,
+        {},
+        { packagePath: pack.path },
+      );
 
       expect(lumine.packages.loadPackage).toHaveBeenCalledWith("new-package");
       expect(lumine.packages.startPackage).toHaveBeenCalledWith("new-package");
       await expectAsync(result).toBeResolved();
     });
 
-    it("restores a loaded replacement through the core reconciler", async () => {
-      spyOn(lumine.packages, "refreshPackageIndex");
-      spyOn(lumine.packages, "reconcilePackage").and.returnValue(Promise.resolve({}));
+    for (const [theme, lifecycleState] of [
+      [false, "loaded"],
+      ["ui", "active"],
+    ]) {
+      it(`restores a ${lifecycleState} replacement through the core lifecycle`, async () => {
+        const pack = { name: "new-package", path: path.join(os.tmpdir(), "new-package") };
+        spyOn(lumine.packages, "getAvailablePackage").and.returnValue(pack);
+        spyOn(lumine.packages, "loadPackage").and.returnValue(pack);
+        spyOn(lumine.packages, "restorePackageLifecycle").and.resolveTo(pack);
+        spyOn(lumine.packages, "startPackage");
+
+        await packageManager.activateInstalledPackage(
+          pack.name,
+          { theme },
+          {
+            packagePath: pack.path,
+            lifecycleState,
+          },
+        );
+
+        expect(lumine.packages.restorePackageLifecycle).toHaveBeenCalledOnceWith(
+          pack,
+          lifecycleState,
+        );
+        expect(lumine.packages.startPackage).not.toHaveBeenCalled();
+      });
+    }
+
+    it("keeps an installed shadow copy from activating the winning package", async () => {
+      const name = "new-package";
+      spyOn(lumine.packages, "getAvailablePackage").and.returnValue({
+        name,
+        path: path.join(os.tmpdir(), "packages-dev", name),
+      });
+      spyOn(lumine.packages, "loadPackage");
       spyOn(lumine.packages, "startPackage");
 
-      await packageManager.activateInstalledPackage("new-package", { theme: false }, "loaded");
+      await packageManager.activateInstalledPackage(
+        name,
+        {},
+        {
+          packagePath: path.join(os.tmpdir(), "packages", name),
+        },
+      );
 
-      expect(lumine.packages.reconcilePackage).toHaveBeenCalledWith("new-package", {
-        lifecycleState: "loaded",
-        packagePath: undefined,
-      });
+      expect(lumine.packages.loadPackage).not.toHaveBeenCalled();
       expect(lumine.packages.startPackage).not.toHaveBeenCalled();
-    });
-
-    it("restores an active theme through ThemeManager-backed reconciliation", async () => {
-      spyOn(lumine.packages, "refreshPackageIndex");
-      spyOn(lumine.packages, "reconcilePackage").and.returnValue(Promise.resolve({}));
-
-      await packageManager.activateInstalledPackage("active-theme", { theme: "ui" }, "active");
-
-      expect(lumine.packages.reconcilePackage).toHaveBeenCalledWith("active-theme", {
-        lifecycleState: "active",
-        packagePath: undefined,
-      });
     });
   });
 
