@@ -103,16 +103,60 @@ describe("KeybindingsPanel", function () {
       selector: ".editor",
     }));
     lumine.keymaps.getKeyBindings.and.returnValue(bindings);
-    panel.destroy();
+    await panel.destroy();
 
     panel = new KeybindingsPanel();
     panel.element.style.display = "none";
 
     expect(panel.refs.keybindingRows.children.length).toBe(0);
-    await conditionPromise(() => panel.resumeKeyBindingRender != null);
+    await conditionPromise(() => !panel.renderFrame.pending);
     expect(panel.refs.keybindingRows.children.length).toBe(0);
     panel.show();
     await conditionPromise(() => panel.refs.keybindingRows.children.length === bindings.length);
+  });
+
+  it("groups only the latest large result and retires its next batch on synchronous replacement", async () => {
+    // Hold only this panel's frames. Etch needs the real window's queue for
+    // document updates, including the destruction awaited in afterEach.
+    const callbacks = [];
+    const owner = {
+      requestAnimationFrame: (callback) => callbacks.push(callback),
+      cancelAnimationFrame: jasmine.createSpy("cancelAnimationFrame"),
+    };
+    const schedule = panel.renderFrame.schedule.bind(panel.renderFrame);
+    spyOn(panel.renderFrame, "schedule").and.callFake((target, callback) => {
+      expect(target).toBe(panel.element.ownerDocument.defaultView);
+      schedule(owner, callback);
+    });
+    const stale = {
+      ...keyBindings[0],
+      get keystrokes() {
+        throw new Error("Grouped an obsolete result");
+      },
+    };
+    const latest = Array.from({ length: 101 }, (_, index) => ({
+      ...keyBindings[0],
+      command: `test:latest-${index}`,
+    }));
+    panel.renderKeyBindings(Array(101).fill(stale), "");
+    panel.renderKeyBindings(latest, "");
+    await new Promise((resolve) =>
+      require("@lumine-code/etch").getScheduler().updateDocument(resolve),
+    );
+    expect(callbacks.length).toBe(1);
+    callbacks[0](0);
+    const rows = panel.refs.keybindingRows.children;
+    expect(rows.length).toBe(KeybindingsPanel.renderBatchSize());
+    expect(rows[0].querySelector(".keystroke").rowSpan).toBe(latest.length);
+    expect(rows[0].dataset.command).toBe("test:latest-0");
+    expect(callbacks.length).toBe(2);
+
+    panel.renderKeyBindings([keyBindings[0]], "");
+    expect(owner.cancelAnimationFrame).toHaveBeenCalledOnceWith(2);
+    callbacks[1](16);
+    expect(rows.length).toBe(1);
+    expect(rows[0].dataset.command).toBe(keyBindings[0].command);
+    expect(panel.renderFrame.pending).toBeFalse();
   });
 
   it("opens the user keymap and keybinding resolver from the header", () => {

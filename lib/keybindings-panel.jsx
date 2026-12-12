@@ -1,7 +1,7 @@
 const readInput = require("./read-input");
 /** @jsx etch.dom */
 const stopCommandPropagation = require("./stop-command-propagation");
-const { CompositeDisposable, Disposable, TextEditor } = require("lumine");
+const { AnimationFrame, CompositeDisposable, Disposable, TextEditor } = require("lumine");
 const etch = require("@lumine-code/etch");
 const _ = require("@lumine-code/underscore-plus");
 const path = require("path");
@@ -19,6 +19,8 @@ module.exports = class KeybindingsPanel {
   constructor() {
     this.activeSourceFilter = "all";
     this.copyFeedbackTimeouts = new Set();
+    this.renderFrame = new AnimationFrame();
+    this.renderNextBatch = null;
     etch.initialize(this);
 
     this.refs.searchEditor.element.setAttribute("aria-label", "Search keybindings");
@@ -39,6 +41,7 @@ module.exports = class KeybindingsPanel {
     this.updateSourceFilterButtons();
 
     this.disposables = new CompositeDisposable(
+      this.renderFrame,
       lumine.views.addWindowParticipant(this.element, this),
     );
     this.disposables.add(this.handlePanelEvents());
@@ -66,7 +69,7 @@ module.exports = class KeybindingsPanel {
   }
 
   destroy() {
-    this.cancelPendingKeyBindingRender();
+    this.renderNextBatch = null;
     for (const timeout of this.copyFeedbackTimeouts) clearTimeout(timeout);
     this.copyFeedbackTimeouts.clear();
     this.disposables.dispose();
@@ -246,11 +249,7 @@ module.exports = class KeybindingsPanel {
 
   show() {
     this.element.style.display = "";
-    if (this.resumeKeyBindingRender && this.pendingKeyBindingRender == null) {
-      const resume = this.resumeKeyBindingRender;
-      this.resumeKeyBindingRender = null;
-      this.pendingKeyBindingRender = this.requestRenderFrame(resume);
-    }
+    this.scheduleRenderBatch();
   }
 
   clearSearch() {
@@ -304,26 +303,24 @@ module.exports = class KeybindingsPanel {
   }
 
   renderKeyBindings(bindings, filterString) {
-    this.cancelPendingKeyBindingRender();
     this.refs.keybindingRows.replaceChildren();
-    const groupCounts = bindings.reduce((counts, binding) => {
-      counts.set(binding.keystrokes, (counts.get(binding.keystrokes) || 0) + 1);
-      return counts;
-    }, new Map());
-    const renderedShortcuts = new Set();
+    let groupCounts;
     let index = 0;
     const appendBatch = () => {
-      const fragment = document.createDocumentFragment();
+      // Only group shortcuts for a result that reaches its first paint.
+      if (!groupCounts) {
+        groupCounts = new Map();
+        for (const { keystrokes } of bindings)
+          groupCounts.set(keystrokes, (groupCounts.get(keystrokes) || 0) + 1);
+      }
+      const fragment = this.element.ownerDocument.createDocumentFragment();
       const end = Math.min(index + KeybindingsPanel.renderBatchSize(), bindings.length);
       while (index < end) {
         const binding = bindings[index++];
-        const renderShortcut = !renderedShortcuts.has(binding.keystrokes);
-        renderedShortcuts.add(binding.keystrokes);
+        const shortcutRowSpan = groupCounts.get(binding.keystrokes);
+        const renderShortcut = groupCounts.delete(binding.keystrokes);
         fragment.appendChild(
-          this.elementForKeyBinding(binding, {
-            renderShortcut,
-            shortcutRowSpan: groupCounts.get(binding.keystrokes),
-          }),
+          this.elementForKeyBinding(binding, { renderShortcut, shortcutRowSpan }),
         );
       }
       this.refs.keybindingRows.appendChild(fragment);
@@ -331,50 +328,28 @@ module.exports = class KeybindingsPanel {
 
     this.updateResultState(bindings.length, filterString);
     if (bindings.length <= KeybindingsPanel.synchronousRenderLimit()) {
+      this.renderFrame.cancel();
+      this.renderNextBatch = null;
       while (index < bindings.length) appendBatch();
     } else {
-      const renderNextBatch = () => {
-        this.pendingKeyBindingRender = null;
-        if (this.element.style.display === "none") {
-          this.resumeKeyBindingRender = renderNextBatch;
-          return;
-        }
-        this.resumeKeyBindingRender = null;
+      this.renderNextBatch = () => {
+        if (this.element.style.display === "none") return;
         appendBatch();
-        if (index < bindings.length) {
-          this.pendingKeyBindingRender = this.requestRenderFrame(renderNextBatch);
-        }
+        if (index < bindings.length) this.scheduleRenderBatch();
+        else this.renderNextBatch = null;
       };
-      this.pendingKeyBindingRender = this.requestRenderFrame(renderNextBatch);
+      this.scheduleRenderBatch();
     }
   }
 
-  requestRenderFrame(callback) {
-    this.renderFrameWindow = this.element.ownerDocument.defaultView;
-    this.pendingRenderCallback = callback;
-    return this.renderFrameWindow.requestAnimationFrame(() => {
-      this.pendingRenderCallback = null;
-      callback();
-    });
+  scheduleRenderBatch() {
+    if (!this.renderNextBatch) return;
+    if (this.element.style.display === "none") this.renderFrame.cancel();
+    else this.renderFrame.schedule(this.element.ownerDocument.defaultView, this.renderNextBatch);
   }
 
   didAttachToWindow() {
-    if (
-      this.pendingKeyBindingRender != null &&
-      this.renderFrameWindow !== this.element.ownerDocument.defaultView
-    ) {
-      this.renderFrameWindow?.cancelAnimationFrame(this.pendingKeyBindingRender);
-      this.pendingKeyBindingRender = this.requestRenderFrame(this.pendingRenderCallback);
-    }
-  }
-
-  cancelPendingKeyBindingRender() {
-    if (this.pendingKeyBindingRender != null) {
-      this.renderFrameWindow?.cancelAnimationFrame(this.pendingKeyBindingRender);
-      this.pendingKeyBindingRender = null;
-    }
-    this.resumeKeyBindingRender = null;
-    this.pendingRenderCallback = null;
+    this.scheduleRenderBatch();
   }
 
   fieldMatches(field, keyword) {
@@ -420,6 +395,7 @@ module.exports = class KeybindingsPanel {
   }
 
   elementForKeyBinding(keyBinding, { renderShortcut = true, shortcutRowSpan = 1 } = {}) {
+    const document = this.element.ownerDocument;
     const { selector, keystrokes, command } = keyBinding;
     const source = this.sourceFor(keyBinding.source);
     const tr = document.createElement("tr");
@@ -470,7 +446,7 @@ module.exports = class KeybindingsPanel {
   }
 
   createCell(className, label) {
-    const cell = document.createElement("td");
+    const cell = this.element.ownerDocument.createElement("td");
     cell.classList.add(className);
     cell.dataset.label = label;
     return cell;
@@ -478,7 +454,7 @@ module.exports = class KeybindingsPanel {
 
   createShortcutCell(keystrokes) {
     const cell = this.createCell("keystroke", "Shortcut");
-    const key = document.createElement("kbd");
+    const key = this.element.ownerDocument.createElement("kbd");
     key.textContent = keystrokes;
     cell.appendChild(key);
     return cell;
