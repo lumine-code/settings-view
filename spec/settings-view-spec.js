@@ -216,6 +216,40 @@ describe("SettingsView", function () {
   });
 
   describe("serialization", function () {
+    it("keeps the mounted settings URI current when the scope changes", async () => {
+      await settingsView.destroy();
+      const uri = "lumine://config/editor?first=1&scope=.source.python&last=2";
+      settingsView = main.createSettingsView({ uri });
+      const pane = lumine.workspace.getActivePane();
+      pane.addItem(settingsView);
+      const changes = [];
+      const subscription = settingsView.onDidChangeURI((event) => {
+        expect(settingsView.getURI()).toBe(event.newURI);
+        changes.push(event);
+      });
+      try {
+        expect(lumine.workspace.getPaneItemForURI(uri)).toBe(settingsView);
+        scopeContext.set(".source.js");
+        const scoped = "lumine://config/editor?first=1&last=2&scope=.source.js";
+        expect(lumine.workspace.getPaneItemForURI(uri)).toBeUndefined();
+        expect(lumine.workspace.getPaneItemForURI(scoped)).toBe(settingsView);
+        scopeContext.set(".source.js");
+        scopeContext.setTarget("window");
+        subscription.dispose();
+        scopeContext.set(null);
+        expect(lumine.workspace.getPaneItemForURI(scoped)).toBeUndefined();
+        expect(lumine.workspace.getPaneItemForURI("lumine://config/editor?first=1&last=2")).toBe(
+          settingsView,
+        );
+        expect(changes).toEqual([{ oldURI: uri, newURI: scoped }]);
+      } finally {
+        subscription.dispose();
+        scopeContext.setTarget("global");
+        scopeContext.set(null);
+        await pane.destroyItem(settingsView, true);
+      }
+    });
+
     it("remembers which panel was visible", async () => {
       settingsView.showPanel("Themes");
       const newSettingsView = main.createSettingsView(settingsView.serialize());

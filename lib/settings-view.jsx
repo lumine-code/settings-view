@@ -2,7 +2,7 @@
 const path = require("path");
 const etch = require("@lumine-code/etch");
 const _ = require("@lumine-code/underscore-plus");
-const { CompositeDisposable, Disposable } = require("lumine");
+const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
 const GeneralPanel = require("./general-panel");
 const EditorPanel = require("./editor-panel");
@@ -27,7 +27,7 @@ function scopeSelectorFromURI(uri) {
 
 function uriWithScope(uri, selector) {
   const base = uri
-    .replace(/([?&])scope=[^&]*&?/, (_match, separator) => (separator === "?" ? "?" : ""))
+    .replace(/([?&])scope=[^&]*(&|$)/, (_match, separator, next) => next && separator)
     .replace(/[?&]$/, "");
   if (!selector) return base;
   return `${base}${base.includes("?") ? "&" : "?"}scope=${encodeURIComponent(selector)}`;
@@ -53,13 +53,16 @@ module.exports = class SettingsView {
     this.panelCreateCallbacks = {};
 
     etch.initialize(this);
-    this.disposables = new CompositeDisposable();
+    this.emitter = new Emitter();
+    this.disposables = new CompositeDisposable(this.emitter);
     this.disposables.add(
       scopeContext.onDidChange((selector) => {
-        this.uri = uriWithScope(this.uri || "lumine://config", selector);
+        const oldURI = this.uri;
+        this.uri = uriWithScope(oldURI || "lumine://config", selector);
         if (this.activePanel?.options?.uri) {
           this.activePanel.options.uri = uriWithScope(this.activePanel.options.uri, selector);
         }
+        if (oldURI !== this.uri) this.emitter.emit("did-change-uri", { oldURI, newURI: this.uri });
       }),
     );
 
@@ -622,6 +625,10 @@ module.exports = class SettingsView {
 
   getURI() {
     return this.uri;
+  }
+
+  onDidChangeURI(callback) {
+    return this.destroyed ? new Disposable() : this.emitter.on("did-change-uri", callback);
   }
 
   isEqual(other) {
