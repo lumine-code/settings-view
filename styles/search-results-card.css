@@ -46,11 +46,7 @@
 
     &:hover,
     &:has(:focus-visible) {
-      background-color: hsl(from var(--package-card-background-color) h s calc(l - 2));
-
-      @container style(--settings-view-package-card-dark-flag: white) {
-        background-color: hsl(from var(--package-card-background-color) h s calc(l + 2));
-      }
+      background-color: var(--settings-card-hover-color);
     }
 
     &:has(:focus-visible) {

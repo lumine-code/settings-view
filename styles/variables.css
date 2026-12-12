@@ -2,28 +2,24 @@
  * Package-local variables shared by the settings-view stylesheets.
  */
 
-/*
- * White when the package-card background is dark (HSL lightness < 50%) and
- * black otherwise. Replaces the Less contrast(@package-card-background-color, …)
- * calls at runtime; the registered <color> syntax lets style container queries
- * compare the resolved color instead of the raw token stream.
- */
-@property --settings-view-package-card-dark-flag {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: black;
-}
-
 .settings-view {
   /* Reserve a 16px scope control and its 8px gap independently of theme padding. */
   --settings-scope-gutter: 24px;
-  --package-card-background-color: hsl(from var(--tool-panel-background-color) h s calc(l + 8));
+  --package-card-background-color: hsl(from var(--tool-panel-background-color) h s min(100, l + 8));
   --package-card-disabled-background-color: hsl(
     from var(--package-card-background-color) h s calc(l - 3)
   );
-  --settings-view-package-card-dark-flag: hsl(
-    from var(--package-card-background-color) 0 0 calc((50 - l) * infinity) / 1
-  );
+
+  /* Resolve against each card's own surface, including disabled packages
+     and docked lists. The theme's text color supplies the contrast direction. */
+  .package-card,
+  .search-result {
+    --settings-card-hover-color: color-mix(
+      in srgb,
+      var(--package-card-background-color),
+      var(--text-color) 8%
+    );
+  }
 
   /*
    * The status-dot palette — the one place these colors are written down.

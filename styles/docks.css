@@ -95,19 +95,11 @@ lumine-dock.right .settings-view {
   .package-card {
     padding: var(--ui-spacing);
     font-size: inherit;
-    background-color: color-mix(
+    --package-card-background-color: color-mix(
       in srgb,
       var(--tool-panel-background-color) 25%,
       var(--base-background-color)
     );
-
-    &:hover {
-      background-color: color-mix(
-        in srgb,
-        var(--tool-panel-background-color) 75%,
-        var(--base-background-color)
-      );
-    }
 
     .package-name {
       font-size: inherit;

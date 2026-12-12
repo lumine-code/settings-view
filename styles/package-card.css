@@ -1,6 +1,4 @@
 .settings-view {
-  /* TODO: Somehow unify the "card". */
-
   .package-card {
     padding: calc(var(--ui-spacing) * 1.5);
     margin-bottom: var(--ui-spacing);
@@ -14,19 +12,14 @@
     -webkit-user-select: none;
 
     &:hover {
-      /* contrast(@package-card-background-color, darken(…, 2%), lighten(…, 2%)) */
-      background-color: hsl(from var(--package-card-background-color) h s calc(l - 2));
-
-      @container style(--settings-view-package-card-dark-flag: white) {
-        background-color: hsl(from var(--package-card-background-color) h s calc(l + 2));
-      }
+      background-color: var(--settings-card-hover-color);
     }
     &:active {
       background-color: var(--package-card-background-color);
     }
 
     &.disabled {
-      background-color: var(--package-card-disabled-background-color);
+      --package-card-background-color: var(--package-card-disabled-background-color);
       .body,
       .avatar,
       .author,
@@ -340,14 +333,8 @@
   }
 
   /* Remove hover styles if it's in a detail view */
-  .package-detail .package-card {
-    cursor: default;
-    &:hover {
-      background-color: var(--package-card-background-color);
-    }
-    &.disabled {
-      background-color: var(--package-card-disabled-background-color);
-    }
+  .package-detail .package-card:hover {
+    background-color: var(--package-card-background-color);
   }
 }
 
