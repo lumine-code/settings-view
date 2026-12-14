@@ -172,6 +172,42 @@ describe("InstalledPackagesPanel", function () {
       ).toBe(2);
     });
 
+    it("orders inserted and refreshed cards like a fresh opening, keeping unchanged cards", async function () {
+      const pack = (name, description = name) => ({
+        name,
+        path: name,
+        description,
+        version: "1.0.0",
+      });
+      const names = () =>
+        Array.from(
+          this.panel.refs.installedPackages.querySelectorAll(".package-name"),
+          (element) => element.textContent,
+        );
+      let disabled = "alpha";
+      spyOn(lumine.packages, "isPackageDisabled").and.callFake((name) => name === disabled);
+      this.installed.user = [pack("charlie"), pack("alpha"), pack("bravo")];
+      await this.panel.loadPackages();
+      expect(names()).toEqual(["bravo", "charlie", "alpha"]);
+      const findCard = (name) =>
+        this.panel.itemViews.installed.getViews().find((card) => card.pack.name === name);
+      const bravo = findCard("bravo");
+      this.installed.user.push(pack("delta"));
+      await this.panel.loadPackages();
+      expect(names()).toEqual(["bravo", "charlie", "delta", "alpha"]);
+      disabled = "charlie";
+      this.installed.user = [
+        pack("delta", "New description"),
+        pack("bravo"),
+        pack("alpha"),
+        pack("charlie"),
+      ];
+      await this.panel.loadPackages();
+      expect(names()).toEqual(["alpha", "bravo", "delta", "charlie"]);
+      expect(findCard("bravo")).toBe(bravo);
+      expect(findCard("delta").refs.packageDescription.textContent).toBe("New description");
+    });
+
     it("observes additions to and removals from the shared update state", function () {
       const card = this.panel.itemViews.installed
         .getViews()

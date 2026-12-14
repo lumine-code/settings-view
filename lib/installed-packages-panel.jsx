@@ -9,17 +9,12 @@ const PackageCard = require("./package-card");
 const List = require("./list");
 const ListView = require("./list-view");
 const focusWithHiddenContent = require("./focus-with-hidden-content");
-const { ownerFromRepository, packageComparatorAscending, packageOrigin } = require("./utils");
-
-// One directory is one entry, so entries are told apart by where they live —
-// two directories may provide the same package name.
-//
-// Whether the copy loads is part of the key as well: a card decides at build
-// time whether it is the live package or a shadowed copy, and the two are
-// different cards. Keying on it means a copy that gains or loses the name is
-// rebuilt rather than left rendering its old self.
-const packageEntryKey = (pack) =>
-  `${pack.path || pack.name}${pack.isShadowed ? " (shadowed)" : ""}`;
+const {
+  ownerFromRepository,
+  packageComparatorAscending,
+  packageEntryKey,
+  packageOrigin,
+} = require("./utils");
 
 module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
   static loadPackagesDelay() {
@@ -264,9 +259,6 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
         this.items.core.setItems(this.packages.core);
         this.items.dev.setItems(this.packages.dev);
 
-        // TODO show empty mesage per section
-
-        this.updateSectionCounts();
         this.displayPackageUpdates(this.availableUpdates);
 
         this.matchPackages();
@@ -294,7 +286,9 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
   }
 
   createPackageCard(pack) {
-    return new PackageCard(pack, this.settingsView, this.packageManager, { back: "Packages" });
+    return new PackageCard({ ...pack }, this.settingsView, this.packageManager, {
+      back: "Packages",
+    });
   }
 
   filterPackageListByText(text) {
@@ -303,8 +297,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
     }
 
     for (let packageType of ["dev", "core", "installed"]) {
-      const allViews = this.itemViews[packageType].getViews();
-      const activeViews = this.itemViews[packageType].filterViews((pack) => {
+      this.itemViews[packageType].setFilter((pack) => {
         if (text === "") {
           return true;
         } else {
@@ -313,20 +306,6 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
           return lumine.tools.fuzzyMatcher.score(filterText, text) > 0;
         }
       });
-
-      for (const view of allViews) {
-        if (view) {
-          view.element.style.display = "none";
-          view.element.classList.add("hidden");
-        }
-      }
-
-      for (const view of activeViews) {
-        if (view) {
-          view.element.style.display = "";
-          view.element.classList.remove("hidden");
-        }
-      }
     }
 
     this.updateSectionCounts();

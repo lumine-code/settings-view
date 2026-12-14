@@ -12,7 +12,12 @@ const { SelectBox } = require("./select-box");
 
 const List = require("./list");
 const ListView = require("./list-view");
-const { ownerFromRepository, packageComparatorAscending, packagePanelKey } = require("./utils");
+const {
+  ownerFromRepository,
+  packageComparatorAscending,
+  packageEntryKey,
+  packagePanelKey,
+} = require("./utils");
 
 module.exports = class ThemesPanel extends CollapsibleSectionPanel {
   static loadPackagesDelay() {
@@ -27,9 +32,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
     this.packageManager = packageManager;
     etch.initialize(this);
     this.items = {
-      dev: new List("name"),
-      core: new List("name"),
-      installed: new List("name"),
+      dev: new List(packageEntryKey),
+      core: new List(packageEntryKey),
+      installed: new List(packageEntryKey),
     };
     this.itemViews = {
       dev: new ListView(this.items.dev, this.refs.devPackages, this.createPackageCard.bind(this)),
@@ -386,9 +391,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
         this.refs.installedLoadingArea.remove();
         this.items.installed.setItems(this.packages.installed);
 
-        // TODO show empty mesage per section
-
-        this.updateSectionCounts();
+        this.matchPackages();
       })
       .catch((error) => {
         if (this.destroyed || generation !== this.packageLoadGeneration) return;
@@ -498,7 +501,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
   }
 
   createPackageCard(pack) {
-    return new PackageCard(pack, this.settingsView, this.packageManager, { back: "Themes" });
+    return new PackageCard({ ...pack }, this.settingsView, this.packageManager, { back: "Themes" });
   }
 
   filterPackageListByText(text) {
@@ -507,8 +510,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
     }
 
     for (let packageType of ["dev", "core", "installed"]) {
-      const allViews = this.itemViews[packageType].getViews();
-      const activeViews = this.itemViews[packageType].filterViews((pack) => {
+      this.itemViews[packageType].setFilter((pack) => {
         if (text === "") {
           return true;
         } else {
@@ -517,20 +519,6 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
           return lumine.tools.fuzzyMatcher.score(filterText, text) > 0;
         }
       });
-
-      for (const view of allViews) {
-        if (view) {
-          view.element.style.display = "none";
-          view.element.classList.add("hidden");
-        }
-      }
-
-      for (const view of activeViews) {
-        if (view) {
-          view.element.style.display = "";
-          view.element.classList.remove("hidden");
-        }
-      }
     }
 
     this.updateSectionCounts();

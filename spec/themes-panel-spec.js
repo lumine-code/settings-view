@@ -201,6 +201,25 @@ describe("ThemesPanel", function () {
       expect(panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length).toBe(0);
     });
 
+    it("retains each directory and the active filter when refreshing theme cards", async () => {
+      panel.refs.filterEditor.setText("sunset");
+      panel.matchPackages();
+      installed.user.push(
+        { name: "sunset", theme: "ui", path: "a", directoryName: "a", isShadowed: true },
+        { name: "sunset", theme: "ui", path: "z", directoryName: "z" },
+        { name: "moon", theme: "syntax" },
+      );
+      await panel.loadPackages();
+      const cards = panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)");
+      expect(Array.from(cards, (card) => card.querySelector(".package-name").textContent)).toEqual([
+        "sunset",
+        "sunset",
+      ]);
+      expect(cards[0]).not.toHaveClass("is-shadowed");
+      expect(cards[1]).toHaveClass("is-shadowed");
+      expect(panel.refs.installedCount.textContent).toBe("2/4");
+    });
+
     it("adds newly installed themes to the list", async () => {
       spyOn(packageManager, "installGitHubPackage").and.callFake((pack) => {
         const theme = { name: pack.name, theme: "ui" };
