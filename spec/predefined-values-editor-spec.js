@@ -29,7 +29,7 @@ describe("PredefinedValuesEditor", () => {
     expect(editor.select.open).toHaveBeenCalled();
   });
 
-  it("matches the popup width to the whole editor rather than the arrow button", async () => {
+  it("uses the whole editor width as the popup's minimum", async () => {
     document.body.appendChild(editor.element);
     spyOn(editor.element, "getBoundingClientRect").and.returnValue({
       left: 20,
@@ -40,7 +40,7 @@ describe("PredefinedValuesEditor", () => {
       height: 30,
     });
     await editor.openPicker();
-    expect(document.querySelector(".select-box-list").style.width).toBe("200px");
+    expect(document.querySelector(".select-box-list").getBoundingClientRect().width).toBe(200);
   });
 
   it("writes a selected predefined value into the TextEditor and commits it", () => {
