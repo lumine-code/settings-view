@@ -95,6 +95,30 @@ describe("KeybindingsPanel", function () {
     expect(getUserKeymapPath).toHaveBeenCalledTimes(1);
   });
 
+  it("windows thousands of bindings without spanning gaps or losing copy targets", async () => {
+    panel.element.style.cssText = "height:260px;overflow:auto;width:800px";
+    jasmine.attachToDOM(panel.element);
+    const rows = Array.from({ length: 5000 }, (_, i) => ({
+      ...keyBindings[0],
+      command: "jump:" + i,
+    }));
+    panel.renderKeyBindings(rows, "");
+    await conditionPromise(() => !!panel.viewport);
+    const viewport = panel.viewport;
+    expect(viewport.mounted.size).toBeLessThan(80);
+    const row = viewport.reveal(4400);
+    expect(row.dataset.command).toBe("jump:4400");
+    const start = viewport.elementAt(viewport.start);
+    expect(start.firstElementChild.rowSpan).toBe(viewport.end - viewport.start);
+    expect(start.firstElementChild).not.toHaveClass("keybinding-mobile-shortcut");
+    const copy = spyOn(panel, "copyKeyBinding");
+    row.querySelector("button").click();
+    expect(copy.calls.mostRecent().args[0]).toBe(rows[4400]);
+    panel.renderKeyBindings([rows[5]], "");
+    expect(viewport.disposed).toBeTrue();
+    expect(panel.refs.keybindingRows.children.length).toBe(1);
+  });
+
   it("renders large keybinding lists in animation-frame batches", async () => {
     const bindings = Array.from({ length: 101 }, (_, index) => ({
       source: keyBindings[0].source,

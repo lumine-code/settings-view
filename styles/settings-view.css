@@ -1058,6 +1058,15 @@
     width: 100%;
     table-layout: fixed;
 
+    tr.keybindings-gap,
+    tr.keybindings-gap > td {
+      border: 0;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+      line-height: 0;
+    }
+
     col.keystroke {
       width: 12%;
     }

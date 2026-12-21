@@ -1,7 +1,13 @@
 const readInput = require("./read-input");
 /** @jsx etch.dom */
 const stopCommandPropagation = require("./stop-command-propagation");
-const { AnimationFrame, CompositeDisposable, Disposable, TextEditor } = require("lumine");
+const {
+  AnimationFrame,
+  CompositeDisposable,
+  Disposable,
+  TextEditor,
+  ListViewport,
+} = require("lumine");
 const etch = require("@lumine-code/etch");
 const _ = require("@lumine-code/underscore-plus");
 const path = require("path");
@@ -46,7 +52,10 @@ module.exports = class KeybindingsPanel {
     );
     this.disposables.add(this.handlePanelEvents());
     this.disposables.add(
-      lumine.scrollbars.bindNavigation(this.element),
+      lumine.scrollbars.bindNavigation(this.element, {
+        wheel: true,
+        onScroll: () => this.viewport?.update(),
+      }),
       lumine.commands.add(
         this.element,
         stopCommandPropagation({
@@ -69,6 +78,7 @@ module.exports = class KeybindingsPanel {
   }
 
   destroy() {
+    this.viewport?.dispose();
     this.renderNextBatch = null;
     for (const timeout of this.copyFeedbackTimeouts) clearTimeout(timeout);
     this.copyFeedbackTimeouts.clear();
@@ -303,7 +313,10 @@ module.exports = class KeybindingsPanel {
   }
 
   renderKeyBindings(bindings, filterString) {
+    this.viewport?.dispose();
+    this.viewport = null;
     this.refs.keybindingRows.replaceChildren();
+    this.refs.keybindingsTable.setAttribute("aria-rowcount", String(bindings.length + 1));
     let groupCounts;
     let index = 0;
     const appendBatch = () => {
@@ -327,7 +340,31 @@ module.exports = class KeybindingsPanel {
     };
 
     this.updateResultState(bindings.length, filterString);
-    if (bindings.length <= KeybindingsPanel.synchronousRenderLimit()) {
+    if (bindings.length > 200) {
+      this.renderNextBatch = () => {
+        if (this.element.style.display === "none") return;
+        this.renderNextBatch = null;
+        this.viewport = new ListViewport(this.element, this.refs.keybindingRows, {
+          estimate: 44,
+          mount: ({ binding }, index) => {
+            const row = this.elementForKeyBinding(binding);
+            row.setAttribute("aria-rowindex", String(index + 2));
+            return row;
+          },
+          spacer: () => {
+            const tr = this.element.ownerDocument.createElement("tr");
+            tr.className = "keybindings-gap";
+            const td = this.element.ownerDocument.createElement("td");
+            td.colSpan = 5;
+            tr.append(td);
+            return tr;
+          },
+          afterRender: (indices) => this.syncShortcutGroups(indices),
+        });
+        this.viewport.setItems(bindings.map((binding) => ({ binding })));
+      };
+      this.scheduleRenderBatch();
+    } else if (bindings.length <= KeybindingsPanel.synchronousRenderLimit()) {
       this.renderFrame.cancel();
       this.renderNextBatch = null;
       while (index < bindings.length) appendBatch();
@@ -342,6 +379,27 @@ module.exports = class KeybindingsPanel {
     }
   }
 
+  // A shortcut can span the top edge of the window. Repeat it on the
+  // first mounted row and never let a rowspan cross a spacer or pinned row.
+  syncShortcutGroups(indices) {
+    let first, previous;
+    for (const index of indices) {
+      const row = this.viewport.elementAt(index);
+      const cell = row.firstElementChild;
+      const continuation =
+        previous === index - 1 && first?.dataset.keystrokes === row.dataset.keystrokes;
+      cell.classList.toggle("keybinding-mobile-shortcut", continuation);
+      if (continuation) {
+        cell.removeAttribute("rowspan");
+        first.firstElementChild.rowSpan++;
+      } else {
+        first = row;
+        cell.rowSpan = 1;
+      }
+      previous = index;
+    }
+  }
+
   scheduleRenderBatch() {
     if (!this.renderNextBatch) return;
     if (this.element.style.display === "none") this.renderFrame.cancel();
@@ -349,6 +407,7 @@ module.exports = class KeybindingsPanel {
   }
 
   didAttachToWindow() {
+    this.viewport?.update();
     this.scheduleRenderBatch();
   }
 

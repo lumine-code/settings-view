@@ -7,7 +7,7 @@ module.exports = class GitSettingsPanel {
   constructor() {
     etch.initialize(this);
     this.subscriptions = new CompositeDisposable();
-    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element));
+    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
   }
 
   destroy() {

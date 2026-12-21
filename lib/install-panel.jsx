@@ -90,7 +90,7 @@ module.exports = class InstallPanel {
         this.didClickAddCatalog();
       }),
     );
-    this.disposables.add(lumine.scrollbars.bindNavigation(this.element));
+    this.disposables.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
     this.disposables.add(
       lumine.config.onDidChange("settings-view.packageCatalogs", () => {
         this.renderCatalogSources();

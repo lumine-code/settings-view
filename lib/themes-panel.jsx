@@ -52,7 +52,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
 
     this.disposables = new CompositeDisposable();
     this.disposables.add(this.handleEvents());
-    this.disposables.add(lumine.scrollbars.bindNavigation(this.element));
+    this.disposables.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
     this.loadPackages();
 
     this.disposables.add(

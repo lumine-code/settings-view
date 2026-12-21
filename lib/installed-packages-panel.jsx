@@ -84,7 +84,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
     );
 
     this.subscriptions.add(this.handleEvents());
-    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element));
+    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
 
     this.loadPackages();
   }

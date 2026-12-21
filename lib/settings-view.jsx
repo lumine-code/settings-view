@@ -125,7 +125,11 @@ module.exports = class SettingsView {
               Open Config Folder
             </button>
           </div>
-          <div className="config-toc hidden" ref="tableOfContents" />
+          <div
+            className="config-toc hidden"
+            attributes={{ "data-scroll-wheel": "" }}
+            ref="tableOfContents"
+          />
         </div>
         {/* The tabindex attr below ensures that clicks in a panel item won't
         cause this view to gain focus. This is important because when this view

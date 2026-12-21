@@ -39,7 +39,7 @@ module.exports = class UriHandlerPanel {
 
     this.subscriptions = new CompositeDisposable();
     this.subscriptions.add(
-      lumine.scrollbars.bindNavigation(this.element),
+      lumine.scrollbars.bindNavigation(this.element, { wheel: true }),
       lumine.uriHandlers.onHistoryChange(() => {
         this.uriHistory = lumine.uriHandlers.getRecentlyHandledURIs();
         etch.update(this);

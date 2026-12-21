@@ -43,7 +43,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.subscriptions.add(this.handleEvents());
     this.subscriptions.add(this.handlePanelEvents());
     this.subscriptions.add(
-      lumine.scrollbars.bindNavigation(this.element),
+      lumine.scrollbars.bindNavigation(this.element, { wheel: true }),
       lumine.commands.add(
         this.element,
         stopCommandPropagation({

@@ -61,7 +61,7 @@ module.exports = class PackageDetailView {
     this.loadPackage();
     this.subscribeToPackageEnablement();
 
-    this.disposables.add(lumine.scrollbars.bindNavigation(this.element));
+    this.disposables.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
 
     const issueButtonClickHandler = (event) => {
       event.preventDefault();
