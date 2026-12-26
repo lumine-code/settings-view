@@ -1,6 +1,5 @@
 /** @jsx etch.dom */
 const path = require("path");
-const _ = require("@lumine-code/underscore-plus");
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable, Disposable } = require("lumine");
 
@@ -118,7 +117,7 @@ module.exports = class PackageSnippetsView {
       }
     }
 
-    return _.values(packageProperties).sort((snippet1, snippet2) => {
+    return Object.values(packageProperties).sort((snippet1, snippet2) => {
       const prefix1 = snippet1.prefix != null ? snippet1.prefix : "";
       const prefix2 = snippet2.prefix != null ? snippet2.prefix : "";
       return prefix1.localeCompare(prefix2);

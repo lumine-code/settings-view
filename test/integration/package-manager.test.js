@@ -20,6 +20,11 @@ describe("PackageManager", function () {
     packageManager = new PackageManager();
   });
 
+  it("uses the editor's spelling for package acronyms and GitHub", () => {
+    assert.equal(packageManager.getPackageTitle({ name: "github-api-css" }), "GitHub API CSS");
+    assert.equal(packageManager.getPackageTitle({ name: "myHTTPTool" }), "My H T T P Tool");
+  });
+
   it("uses the current editor's installer without resolving private source paths", () => {
     if (lumine.packages.getInstallationTools)
       assert.equal(installation, lumine.packages.getInstallationTools());

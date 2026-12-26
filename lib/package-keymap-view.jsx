@@ -1,6 +1,5 @@
 /** @jsx etch.dom */
 const path = require("path");
-const _ = require("@lumine-code/underscore-plus");
 const { Disposable, CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
@@ -236,9 +235,7 @@ module.exports = class PackageKeymapView {
   }
 
   selectorIsCompatibleWithPlatform(selector, platform = process.platform) {
-    const otherPlatformPattern = new RegExp(`\\.platform-(?!${_.escapeRegExp(platform)}\\b)`);
-    const currentPlatformPattern = new RegExp(`\\.platform-(${_.escapeRegExp(platform)}\\b)`);
-
-    return !(otherPlatformPattern.test(selector) && !currentPlatformPattern.test(selector));
+    if (!/\.platform-/.test(selector)) return true;
+    return new RegExp(`\\.platform-${RegExp.escape(platform)}\\b`).test(selector);
   }
 };

@@ -6,7 +6,7 @@ const SettingsPanel = require("../../lib/settings-panel");
 const PredefinedValuesEditor = require("../../lib/predefined-values-editor");
 const scopeContext = require("../../lib/scope-context");
 const { forElement: selectBoxForElement } = require("../../lib/select-box");
-const _ = require("@lumine-code/underscore-plus");
+const { getSettingTitle } = require("../../lib/rich-title");
 
 describe("SettingsPanel", () => {
   let settingsPanel = null;
@@ -70,7 +70,7 @@ describe("SettingsPanel", () => {
       };
       lumine.config.setSchema("foo", config);
       lumine.config.setDefaults("foo", { gong: "gong" });
-      assert.equal(_.size(lumine.config.get("foo")), 7);
+      assert.equal(Object.keys(lumine.config.get("foo")).length, 7);
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
@@ -90,7 +90,7 @@ describe("SettingsPanel", () => {
 
     it("sorts settings by order, then by schema definition order", () => {
       const settings = lumine.config.get("foo");
-      assert.equal(_.size(settings), 7);
+      assert.equal(Object.keys(settings).length, 7);
       const sortedSettings = settingsPanel.sortSettings("foo", settings);
       // Explicit `order` wins first, then settings fall back to the order they
       // are declared in the schema (not alphabetical). `gong` has no schema
@@ -107,7 +107,42 @@ describe("SettingsPanel", () => {
     it("gracefully deals with a null settings object", () => {
       const sortedSettings = settingsPanel.sortSettings("foo", null);
       assert.notEqual(sortedSettings, null);
-      assert.equal(_.size(sortedSettings), 0);
+      assert.equal(sortedSettings.length, 0);
+    });
+
+    it("keeps declaration order for tied priorities and input order for undeclared keys", () => {
+      lumine.config.setSchema("ordered", {
+        type: "object",
+        properties: {
+          zebra: { type: "string", order: 0 },
+          apple: { type: "string", order: 0 },
+          first: { type: "string", order: -1 },
+          last: { type: "string" },
+        },
+      });
+      const settings = { extraB: 1, last: 2, apple: 3, first: 4, extraA: 5, zebra: 6 };
+      assert.deepEqual(settingsPanel.sortSettings("ordered", settings), [
+        "first",
+        "zebra",
+        "apple",
+        "last",
+        "extraB",
+        "extraA",
+      ]);
+    });
+
+    it("prefers schema titles and keeps dotted setting labels distinct from package names", () => {
+      assert.equal(getSettingTitle("foo.bar", "unusedOverride"), "Bar");
+      for (const [name, expected] of [
+        ["github.editorFontSize", "GitHub Editor Font Size"],
+        ["api.http___server", "Api Http server"],
+        ["server.HOST_port", "Server  H O S T port"],
+        ["__foo__bar__", "Foo bar"],
+        ["markdown-preview", "Markdown-preview"],
+        [null, ""],
+      ]) {
+        assert.equal(getSettingTitle("foo.noTitle", name), expected);
+      }
     });
 
     it("presents enum options with their descriptions", () => {
@@ -300,7 +335,7 @@ describe("SettingsPanel", () => {
       };
       lumine.config.setSchema("foo", config);
       lumine.config.setDefaults("foo", { gong: "gong" });
-      assert.equal(_.size(lumine.config.get("foo")), 5);
+      assert.equal(Object.keys(lumine.config.get("foo")).length, 5);
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
@@ -474,7 +509,7 @@ describe("SettingsPanel", () => {
         },
       };
       lumine.config.setSchema("foo", config);
-      assert.equal(_.size(lumine.config.get("foo")), 3);
+      assert.equal(Object.keys(lumine.config.get("foo")).length, 3);
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
@@ -1125,6 +1160,65 @@ describe("SettingsPanel", () => {
         groupFor("size").querySelector(".setting-override-warning").style.display,
         "block",
       );
+    });
+
+    it("shows only exact project overrides, including false and empty nested settings", () => {
+      const warning = (name) =>
+        groupFor(name).querySelector(".setting-override-warning").style.display;
+      lumine.config.clearProjectSettings();
+      settingsPanel.reload();
+      assert.equal(warning("enabled"), "none");
+      assert.equal(warning("nested.value"), "none");
+      lumine.config.resetProjectSettings(
+        {
+          "*": { [namespace]: { enabled: false, nested: { value: "" } } },
+          ".source.js": { [namespace]: { size: 31 } },
+        },
+        "project-settings",
+      );
+      settingsPanel.reload();
+      assert.equal(warning("enabled"), "block");
+      assert.equal(warning("nested.value"), "block");
+      assert.equal(warning("size"), "none");
+      assert.equal(settingsPanel.isDefault(key("enabled")), true);
+      for (const target of ["global", "window"]) {
+        scopeContext.setTarget(target);
+        scopeContext.set(".source.js");
+        assert.equal(warning("size"), "block");
+        assert.equal(warning("enabled"), "none");
+        scopeContext.set(".source.python");
+        assert.equal(warning("size"), "none");
+      }
+      lumine.config.clearProjectSettings();
+      scopeContext.set(null);
+      assert.equal(warning("nested.value"), "none");
+      assert.equal(warning("enabled"), "none");
+    });
+
+    it("compares nested color defaults by value without hiding explicit scoped overrides", (t) => {
+      const color = lumine.config.get(key("color"));
+      assert.ok(color.isEqual("#010203"));
+      const inspect = lumine.config.inspect.bind(lumine.config);
+      let serialized = "#010203";
+      t.mock.method(lumine.config, "inspect", (name, options) => {
+        const state = inspect(name, options);
+        if (name !== key("nested")) return state;
+        return {
+          ...state,
+          hasOverride: true,
+          editableInheritedValue: { palette: [color] },
+          overrideValue: { palette: [serialized] },
+        };
+      });
+      assert.equal(settingsPanel.isDefault(key("nested")), true);
+      serialized = "#020304";
+      assert.equal(settingsPanel.isDefault(key("nested")), false);
+      serialized = "#010203";
+      scopeContext.set(".source.js");
+      assert.equal(settingsPanel.isDefault(key("nested")), false);
+      scopeContext.set(null);
+      scopeContext.setTarget("window");
+      assert.equal(settingsPanel.isDefault(key("nested")), false);
     });
 
     it("targets checkbox, enum, radio and array writes to this window", () => {

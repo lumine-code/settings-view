@@ -2,6 +2,7 @@ const readInput = require("./read-input");
 /** @jsx etch.dom */
 const stopCommandPropagation = require("./stop-command-propagation");
 const {
+  formatPackageName,
   AnimationFrame,
   CompositeDisposable,
   Disposable,
@@ -9,7 +10,6 @@ const {
   ListViewport,
 } = require("lumine");
 const etch = require("@lumine-code/etch");
-const _ = require("@lumine-code/underscore-plus");
 const path = require("path");
 const focusWithHiddenContent = require("./focus-with-hidden-content");
 
@@ -64,10 +64,7 @@ module.exports = class KeybindingsPanel {
       ),
     );
 
-    this.otherPlatformPattern = new RegExp(
-      `\\.platform-(?!${_.escapeRegExp(process.platform)}\\b)`,
-    );
-    this.platformPattern = new RegExp(`\\.platform-${_.escapeRegExp(process.platform)}\\b`);
+    this.platformPattern = new RegExp(`\\.platform-${RegExp.escape(process.platform)}\\b`);
 
     this.disposables.add(
       this.refs.searchEditor.onDidStopChanging(() => this.filterKeyBindings()),
@@ -448,9 +445,9 @@ module.exports = class KeybindingsPanel {
 
   showSelector(selector) {
     const segments = selector ? selector.split(",") : [];
-    return segments.some((segment) => {
-      return this.platformPattern.test(segment) || !this.otherPlatformPattern.test(segment);
-    });
+    return segments.some(
+      (segment) => !segment.includes(".platform-") || this.platformPattern.test(segment),
+    );
   }
 
   elementForKeyBinding(keyBinding, { renderShortcut = true, shortcutRowSpan = 1 } = {}) {
@@ -558,5 +555,5 @@ function determineSource(filePath, coreKeymapsPath, userKeymapPath) {
 
   const pathParts = filePath.split(path.sep);
   const packageName = pathParts[pathParts.length - 3] || "";
-  return packageName ? _.titleize(_.uncamelcase(packageName)) : "Unknown";
+  return packageName ? formatPackageName(packageName) : "Unknown";
 }

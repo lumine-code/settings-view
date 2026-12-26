@@ -1,7 +1,6 @@
 /** @jsx etch.dom */
 const path = require("path");
 const etch = require("@lumine-code/etch");
-const _ = require("@lumine-code/underscore-plus");
 const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
 const GeneralPanel = require("./general-panel");
@@ -286,7 +285,7 @@ module.exports = class SettingsView {
       }
 
       const name = metadata.name != null ? metadata.name : packageName;
-      if (!_.findWhere(this.packages, { name })) {
+      if (!this.packages.some((pack) => pack.name === name)) {
         this.packages.push({ name, metadata, path: packagePath });
       }
     }
@@ -341,7 +340,7 @@ module.exports = class SettingsView {
       delete this.panelCreateCallbacks[name];
     } else if (options && options.pack) {
       if (!options.pack.metadata) {
-        options.pack.metadata = _.clone(options.pack);
+        options.pack.metadata = { ...options.pack };
       }
       PackageDetailView ??= require("./package-detail-view");
       panel = new PackageDetailView(options.pack, this, this.packageManager, this.snippetsProvider);

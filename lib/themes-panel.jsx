@@ -1,8 +1,7 @@
 const readInput = require("./read-input");
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
-const _ = require("@lumine-code/underscore-plus");
-const { CompositeDisposable, TextEditor } = require("lumine");
+const { formatPackageName, CompositeDisposable, TextEditor } = require("lumine");
 
 const CollapsibleSectionPanel = require("./collapsible-section-panel");
 const focusWithHiddenContent = require("./focus-with-hidden-content");
@@ -412,7 +411,9 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
     const syntaxMenus = [this.refs.lightSyntaxMenu, this.refs.darkSyntaxMenu];
     const itemsByMenu = new Map(uiMenus.concat(syntaxMenus).map((menu) => [menu, []]));
 
-    const availableThemes = _.sortBy(lumine.themes.getLoadedThemes(), "name");
+    const availableThemes = lumine.themes
+      .getLoadedThemes()
+      .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (let { name, metadata } of availableThemes) {
       const menus =
         metadata.theme === "ui" ? uiMenus : metadata.theme === "syntax" ? syntaxMenus : [];
@@ -492,9 +493,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
 
   // Create a menu item for the given theme name.
   createThemeMenuItem(themeName) {
-    const title = _.titleize(
-      _.uncamelcase(themeName.replace(/-(ui|syntax)/g, "").replace(/-theme$/g, "")),
-    );
+    const title = formatPackageName(themeName.replace(/-(ui|syntax)/g, "").replace(/-theme$/g, ""));
     return { value: themeName, label: title };
   }
 

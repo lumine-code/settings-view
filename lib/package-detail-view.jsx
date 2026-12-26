@@ -1,10 +1,9 @@
 /** @jsx etch.dom */
 const path = require("path");
 
-const _ = require("@lumine-code/underscore-plus");
 const fs = require("node:fs");
 const packageFiles = require("./package-files");
-const { CompositeDisposable, Disposable } = require("lumine");
+const { formatPackageName, CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
 const PackageCard = require("./package-card");
@@ -428,7 +427,7 @@ module.exports = class PackageDetailView {
   }
 
   populate() {
-    this.refs.title.textContent = `${_.titleize(_.uncamelcase(this.pack.name))}`;
+    this.refs.title.textContent = formatPackageName(this.pack.name);
     this.type = this.pack.metadata.theme ? "theme" : "package";
     this.updateInstalledState();
   }
@@ -674,7 +673,7 @@ module.exports = class PackageDetailView {
     if (pack.name && pack.name !== this.pack.name) {
       this.pack.name = pack.name;
       meta.name = pack.name;
-      this.refs.title.textContent = _.titleize(_.uncamelcase(pack.name));
+      this.refs.title.textContent = formatPackageName(pack.name);
     }
     // Settings, keymaps, grammars, and snippets belong to the installed version.
     // While a different version is selected, only the README is shown, re-fetched

@@ -16,7 +16,6 @@ const PackageManager = require("../../lib/package-manager");
 const SettingsView = require("../../lib/settings-view");
 const PackageKeymapView = require("../../lib/package-keymap-view");
 const PackageSnippetsView = require("../../lib/package-snippets-view");
-const _ = require("@lumine-code/underscore-plus");
 
 const { Disposable } = require("lumine");
 
@@ -230,7 +229,7 @@ describe("InstalledPackageView", function () {
       card.refs.keybindingToggle.click();
       assert.equal(card.refs.keybindingToggle.checked, false);
       let disabledKeymapsPackages = lumine.config.get("core.packagesWithKeymapsDisabled") || [];
-      assert.equal(_.include(disabledKeymapsPackages, "language-test"), true);
+      assert.equal(disabledKeymapsPackages.includes("language-test"), true);
 
       if (lumine.keymaps.build) {
         keybindingRows = card.element.querySelectorAll(
@@ -243,7 +242,7 @@ describe("InstalledPackageView", function () {
       assert.equal(card.refs.keybindingToggle.checked, true);
       disabledKeymapsPackages = lumine.config.get("core.packagesWithKeymapsDisabled") || [];
 
-      assert.equal(_.include(disabledKeymapsPackages, "language-test"), false);
+      assert.equal(disabledKeymapsPackages.includes("language-test"), false);
 
       if (lumine.keymaps.build) {
         keybindingRows = card.element.querySelectorAll(".package-keymap-table tbody tr");

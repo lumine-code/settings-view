@@ -75,6 +75,12 @@ describe("PackageKeymapView", () => {
     assert.equal(view.selectorIsCompatibleWithPlatform(".platform-darwin", "darwin"), true);
   });
 
+  it("matches platform names literally and requires the complete identifier", () => {
+    assert.equal(view.selectorIsCompatibleWithPlatform(".platform-x11.1", "x11.1"), true);
+    assert.equal(view.selectorIsCompatibleWithPlatform(".platform-x11a1", "x11.1"), false);
+    assert.equal(view.selectorIsCompatibleWithPlatform(".platform-linux64", "linux"), false);
+  });
+
   it("should say a selector with the current platform and others listed is compatible", () => {
     assert.equal(
       view.selectorIsCompatibleWithPlatform(".platform-linux, .platform-win32", "win32"),

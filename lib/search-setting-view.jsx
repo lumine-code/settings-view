@@ -1,7 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
-const _ = require("@lumine-code/underscore-plus");
-const { Disposable, CompositeDisposable } = require("lumine");
+const { formatPackageName, Disposable, CompositeDisposable } = require("lumine");
 const { getSettingDescription } = require("./rich-description");
 const { getSettingTitle } = require("./rich-title");
 
@@ -67,7 +66,7 @@ module.exports = class SearchSettingView {
       case "git":
         return "Git";
       default:
-        return _.titleize(_.uncamelcase(namespace));
+        return formatPackageName(namespace);
     }
   }
 
