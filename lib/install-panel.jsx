@@ -6,8 +6,8 @@ const etch = require("@lumine-code/etch");
 const gitHubUrlInfo = require("./github-url-info");
 const focusWithHiddenContent = require("./focus-with-hidden-content");
 
-const requireCore = require("./require-core");
-const { cloneUrlForRepository, parsePackageSource } = requireCore("package-source");
+const installation = require("./installation-tools");
+const { cloneUrlForRepository, parsePackageSource } = installation.source;
 
 const { CompositeDisposable, Disposable, TextEditor } = require("lumine");
 

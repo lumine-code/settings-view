@@ -7,17 +7,26 @@ const os = require("os");
 const path = require("path");
 const { BufferedProcess } = require("lumine");
 const PackageManager = require("../../lib/package-manager");
-const requireCore = require("../../lib/require-core");
+const installation = require("../../lib/installation-tools");
 
 function removeFixture(directory) {
   fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
 }
 
 describe("PackageManager", function () {
-  let [packageManager] = [];
+  let packageManager;
 
   beforeEach(function () {
     packageManager = new PackageManager();
+  });
+
+  it("uses the current editor's installer without resolving private source paths", () => {
+    if (lumine.packages.getInstallationTools)
+      assert.equal(installation, lumine.packages.getInstallationTools());
+    assert.equal(typeof installation.source.parsePackageSource, "function");
+    assert.equal(typeof installation.validatePackageMetadata, "function");
+    assert.equal(typeof installation.InstallationService, "function");
+    assert.equal(typeof installation.git.createGitExec, "function");
   });
 
   describe("::runProcess() cancellation", function () {
@@ -74,7 +83,7 @@ describe("PackageManager", function () {
     beforeEach(function (testContext) {
       launches = [];
       create = testContext.mock.method(
-        requireCore("git-executor"),
+        installation.git,
         "createGitExec",
         () => (args, cwd, options) => {
           const close = Promise.withResolvers();
@@ -981,7 +990,7 @@ describe("PackageManager", function () {
       lumine.packages.packageDirPaths.push(root);
       lumine.packages.refreshPackageIndex(target);
       original = await lumine.packages.activatePackage(name);
-      const InstallationService = requireCore("package-installation-service");
+      const InstallationService = installation.InstallationService;
       testContext.mock.method(InstallationService.prototype, "fetchPackageFiles", async (stage) => {
         writeGeneration(stage, "candidate");
         return pack.resolvedSha;
@@ -1162,7 +1171,7 @@ describe("PackageManager", function () {
       const originalManifest = JSON.stringify({ ...metadata, version: "0.9.0" });
       fs.writeFileSync(path.join(target, "package.json"), originalManifest);
       fs.writeFileSync(path.join(target, "old-marker"), "original files");
-      const InstallationService = requireCore("package-installation-service");
+      const InstallationService = installation.InstallationService;
       testContext.mock.method(InstallationService.prototype, "fetchPackageFiles", async (stage) => {
         fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(metadata));
         return "a".repeat(40);
