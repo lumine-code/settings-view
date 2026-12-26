@@ -1824,10 +1824,7 @@ describe("PackageManager", function () {
       testContext.mock.method(
         packageManager,
         "getLocalPackages",
-        (
-          (values) => () =>
-            values.shift()
-        )([{ git: [installedPackage()] }, { git: [] }]),
+        globalThis.mockResult.sequence([{ git: [installedPackage()] }, { git: [] }]),
       );
       packageManager.mergeCatalogUpdates([catalogPackage()]);
       assert.equal(packageManager.getAvailableUpdates().length, 1);

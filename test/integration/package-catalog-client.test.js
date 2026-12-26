@@ -1003,10 +1003,7 @@ describe("PackageCatalogClient", function () {
     const earlierResponse = Promise.withResolvers();
     const laterResponse = Promise.withResolvers();
     const fetchImpl = t.mock.fn(
-      (
-        (values) => () =>
-          values.shift()
-      )([
+      globalThis.mockResult.sequence([
         Promise.resolve(textResponse(200, [createSnapshot()])),
         earlierResponse.promise,
         laterResponse.promise,
