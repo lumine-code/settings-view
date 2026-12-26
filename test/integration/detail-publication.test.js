@@ -2,11 +2,6 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("Package Detail README publication ownership", () => {
   let manager, settings, view, requests, PackageDetailView;
-  const deferred = () => {
-    let resolve;
-    const promise = new Promise((done) => (resolve = done));
-    return { promise, resolve };
-  };
   beforeEach(async (t) => {
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
       t.mock.method(lumine.shell, name, async () => {});
@@ -21,7 +16,7 @@ describe("Package Detail README publication ownership", () => {
     t.mock.method(manager, "getAvatarCache", () => getAvatarCacheResult);
     const getCatalogClientResult = {
       loadReadme: t.mock.fn(() => {
-        const request = deferred();
+        const request = Promise.withResolvers();
         requests.push(request);
         return request.promise;
       }),

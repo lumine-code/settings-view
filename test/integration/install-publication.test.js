@@ -2,11 +2,6 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("Install Panel publication ownership", () => {
   let panel, settings, manager, client, completions;
-  const deferred = () => {
-    let resolve;
-    const promise = new Promise((done) => (resolve = done));
-    return { promise, resolve };
-  };
   beforeEach(async (t) => {
     for (const name of ["openPath", "openExternal", "openApplication", "showItemInFolder"])
       t.mock.method(lumine.shell, name, async () => {});
@@ -20,7 +15,7 @@ describe("Install Panel publication ownership", () => {
     completions = [];
     client = {
       hydrateManualSource: t.mock.fn(() => {
-        const completion = deferred();
+        const completion = Promise.withResolvers();
         completions.push(completion);
         return completion.promise;
       }),
@@ -143,7 +138,7 @@ describe("Install Panel publication ownership", () => {
     assert.ok(panel.refs.resultsContainer.textContent.includes("second"));
   });
   it("keeps an explicitly cleared query clear after a catalog search completes", async () => {
-    const completion = deferred();
+    const completion = Promise.withResolvers();
     panel.catalogPromise = completion.promise;
     panel.catalogPackages = [{ ...source("needle"), keywords: ["needle"], version: "1.0.0" }];
     const searching = panel.searchCatalog("needle");
@@ -163,7 +158,7 @@ describe("Install Panel publication ownership", () => {
     assert.equal(allocate.mock.callCount(), 0);
   });
   it("does not allocate catalog cards after the actual panel is destroyed", async (t) => {
-    const completion = deferred();
+    const completion = Promise.withResolvers();
     panel.catalogPromise = completion.promise;
     panel.catalogPackages = [{ ...source("needle"), keywords: ["needle"], version: "1.0.0" }];
     const searching = panel.searchCatalog("needle");
@@ -174,7 +169,7 @@ describe("Install Panel publication ownership", () => {
     assert.equal(allocate.mock.callCount(), 0);
   });
   it("retires the progressive render timer and copied record callback with the panel", async (t) => {
-    const completion = deferred();
+    const completion = Promise.withResolvers();
     let callbacks;
     client.loadAll.mock.mockImplementation((_sources, options) => {
       callbacks = options;
@@ -200,7 +195,7 @@ describe("Install Panel publication ownership", () => {
   it("keeps the manual source surface during progressive catalog hydration", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     t.after(() => t.mock.timers.reset());
-    const completion = deferred();
+    const completion = Promise.withResolvers();
     let callbacks;
     client.loadAll.mock.mockImplementation((_sources, options) => {
       callbacks = options;
