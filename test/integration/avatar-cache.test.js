@@ -12,11 +12,63 @@ describe("AvatarCache", () => {
     cache = new AvatarCache();
   });
 
-  it("fetches avatar from cache if the network is unavailable", (t) => {
+  it("uses a fresh avatar without fetching it when offline", async (t) => {
     t.mock.method(cache, "online", () => false);
-    t.mock.method(cache, "fetchAndCacheAvatar", () => {});
+    const file = cache.avatarPath("test-user");
+    t.mock.method(cache, "listCachedAvatars", async () => [file]);
+    t.mock.method(cache, "fetchAndCacheAvatar");
+    const callback = t.mock.fn();
+    await cache.avatar("test-user", callback);
+    assert.deepEqual(
+      callback.mock.calls.map((call) => call.arguments),
+      [[null, file]],
+    );
     assert.equal(cache.fetchAndCacheAvatar.mock.callCount(), 0);
-    return cache.avatar("test-user", function () {});
+  });
+
+  it("shares one read and fetch for a list of cards and rechecks the file on later visits", async (t) => {
+    const directory = path.join(lumine.getConfigDirPath(), "avatars", "owners");
+    t.mock.method(cache, "getCachePath", () => directory);
+    t.mock.method(cache, "online", () => true);
+    const list = t.mock.method(cache, "listCachedAvatars");
+    const fetch = t.mock.method(
+      window,
+      "fetch",
+      async () => new Response("avatar", { headers: { "content-type": "image/png" } }),
+    );
+    const read = () =>
+      cache.avatar("same-owner", (error, file) => {
+        assert.ifError(error);
+        return file;
+      });
+    const files = await Promise.all(Array.from({ length: 40 }, read));
+    assert.equal(list.mock.callCount(), 1);
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.equal(new Set(files).size, 1);
+    assert.equal(fs.readFileSync(files[0], "utf8"), "avatar");
+    assert.equal(await read(), files[0]);
+    assert.equal(list.mock.callCount(), 2);
+    fs.unlinkSync(files[0]);
+    await read();
+    assert.equal(fetch.mock.callCount(), 2);
+  });
+
+  it("delivers shared fetch failures and permits a later retry", async (t) => {
+    const failure = new Error("offline");
+    t.mock.method(cache, "online", () => true);
+    t.mock.method(cache, "listCachedAvatars", async () => []);
+    const fetch = t.mock.method(window, "fetch", async () => {
+      throw failure;
+    });
+    const done = t.mock.fn();
+    await Promise.all([cache.avatar("one", done), cache.avatar("one", done)]);
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.deepEqual(
+      done.mock.calls.map((call) => call.arguments),
+      [[failure], [failure]],
+    );
+    await cache.avatar("one", done);
+    assert.equal(fetch.mock.callCount(), 2);
   });
 
   it("handles errors while reading the cache directory", async (t) => {

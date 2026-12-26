@@ -74,6 +74,20 @@ describe("SettingsPanel", () => {
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
+    it("inspects each key once per reload and refreshes controls after the snapshot expires", (t) => {
+      const read = t.mock.method(lumine.config, "inspect");
+      settingsPanel.reload();
+      const keys = read.mock.calls
+        .map(({ arguments: [key] }) => key)
+        .filter((key) => key.startsWith("foo."));
+      assert.ok(keys.includes("foo.bar"));
+      assert.equal(new Set(keys).size, keys.length);
+      const checkbox = settingsPanel.element.querySelector('[id="foo.bar"]');
+      assert.equal(checkbox.checked, true);
+      lumine.config.set("foo.bar", false);
+      assert.equal(checkbox.checked, false);
+    });
+
     it("sorts settings by order, then by schema definition order", () => {
       const settings = lumine.config.get("foo");
       assert.equal(_.size(settings), 7);

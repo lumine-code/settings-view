@@ -2,7 +2,8 @@
 const path = require("path");
 
 const _ = require("@lumine-code/underscore-plus");
-const fs = require("@lumine-code/fs-plus");
+const fs = require("node:fs");
+const packageFiles = require("./package-files");
 const { CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
@@ -743,10 +744,10 @@ module.exports = class PackageDetailView {
     }
 
     if (
+      !readme &&
       this.readmePath &&
       fs.existsSync(this.readmePath) &&
-      fs.statSync(this.readmePath).isFile() &&
-      !readme
+      fs.statSync(this.readmePath).isFile()
     ) {
       readme = fs.readFileSync(this.readmePath, { encoding: "utf8" });
     }
@@ -899,7 +900,7 @@ module.exports = class PackageDetailView {
       this.updateLicenseButton();
       return;
     }
-    for (const child of fs.listSync(packagePath)) {
+    for (const child of packageFiles(packagePath)) {
       switch (path.basename(child, path.extname(child)).toLowerCase()) {
         case "changelog":
         case "history":

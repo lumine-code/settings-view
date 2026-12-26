@@ -7,14 +7,7 @@ const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 const GeneralPanel = require("./general-panel");
 const EditorPanel = require("./editor-panel");
 const GitSettingsPanel = require("./git-settings-panel");
-const PackageDetailView = require("./package-detail-view");
-const KeybindingsPanel = require("./keybindings-panel");
-const InstallPanel = require("./install-panel");
-const UpdatesPanel = require("./updates-panel");
-const ThemesPanel = require("./themes-panel");
-const InstalledPackagesPanel = require("./installed-packages-panel");
-const UriHandlerPanel = require("./uri-handler-panel");
-const SearchSettingsPanel = require("./search-settings-panel");
+let PackageDetailView;
 const notifyPackageError = require("./notify-error");
 const recentSettings = require("./recent-settings");
 const scopeContext = require("./scope-context");
@@ -186,8 +179,10 @@ module.exports = class SettingsView {
       ),
     );
 
+    // Keep the shared settings controls ready for navigation. Load independent
+    // panels only when a URI, a restored session or a click opens them.
     if (lumine.config.get("settings-view.enableSettingsSearch")) {
-      this.addCorePanel("Search", "search", () => new SearchSettingsPanel(this));
+      this.addCorePanel("Search", "search", () => new (require("./search-settings-panel"))(this));
     }
 
     this.addCorePanel("Core", "settings", () => new GeneralPanel());
@@ -195,25 +190,36 @@ module.exports = class SettingsView {
     this.addCorePanel("Git", "git-branch", () => new GitSettingsPanel());
     if (lumine.config.getSchema("core.uriHandlerRegistration").type !== "any") {
       // "feature flag" based on core support for URI handling
-      this.addCorePanel("URI Handling", "link", () => new UriHandlerPanel());
+      this.addCorePanel("URI Handling", "link", () => new (require("./uri-handler-panel"))());
     }
     if (process.platform === "win32" && require("lumine").WinShell != null) {
-      const SystemPanel = require("./system-windows-panel");
-      this.addCorePanel("System", "device-desktop", () => new SystemPanel());
+      this.addCorePanel(
+        "System",
+        "device-desktop",
+        () => new (require("./system-windows-panel"))(),
+      );
     }
-    this.addCorePanel("Keybindings", "keyboard", () => new KeybindingsPanel());
+    this.addCorePanel("Keybindings", "keyboard", () => new (require("./keybindings-panel"))());
     this.addCorePanel(
       "Packages",
       "package",
-      () => new InstalledPackagesPanel(this, this.packageManager),
+      () => new (require("./installed-packages-panel"))(this, this.packageManager),
     );
-    this.addCorePanel("Themes", "paintcan", () => new ThemesPanel(this, this.packageManager));
+    this.addCorePanel(
+      "Themes",
+      "paintcan",
+      () => new (require("./themes-panel"))(this, this.packageManager),
+    );
     this.addCorePanel(
       "Update",
       "cloud-download",
-      () => new UpdatesPanel(this, this.packageManager),
+      () => new (require("./updates-panel"))(this, this.packageManager),
     );
-    this.addCorePanel("Install", "plus", () => new InstallPanel(this, this.packageManager));
+    this.addCorePanel(
+      "Install",
+      "plus",
+      () => new (require("./install-panel"))(this, this.packageManager),
+    );
 
     this.showDeferredPanel();
 
@@ -318,6 +324,7 @@ module.exports = class SettingsView {
   getOrCreatePanel(name, options) {
     let panel = this.panelsByName[name];
     if (
+      PackageDetailView &&
       panel instanceof PackageDetailView &&
       options &&
       options.pack &&
@@ -336,6 +343,7 @@ module.exports = class SettingsView {
       if (!options.pack.metadata) {
         options.pack.metadata = _.clone(options.pack);
       }
+      PackageDetailView ??= require("./package-detail-view");
       panel = new PackageDetailView(options.pack, this, this.packageManager, this.snippetsProvider);
     }
     if (panel) {
@@ -582,8 +590,8 @@ module.exports = class SettingsView {
   appendPanel(panel, options) {
     // A new panel owns the sidebar TOC; the detail view republishes on show().
     this.clearTableOfContents();
-    for (let i = 0; i < this.refs.panels.children.length; i++) {
-      this.refs.panels.children[i].style.display = "none";
+    for (const child of this.refs.panels.children) {
+      if (child !== panel.element && child.style.display !== "none") child.style.display = "none";
     }
 
     if (!this.refs.panels.contains(panel.element)) {

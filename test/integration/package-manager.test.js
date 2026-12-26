@@ -2,12 +2,16 @@ const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 
 const { isDeepStrictEqual } = require("node:util");
-const fs = require("@lumine-code/fs-plus");
+const fs = require("node:fs");
 const os = require("os");
 const path = require("path");
 const { BufferedProcess } = require("lumine");
 const PackageManager = require("../../lib/package-manager");
 const requireCore = require("../../lib/require-core");
+
+function removeFixture(directory) {
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+}
 
 describe("PackageManager", function () {
   let [packageManager] = [];
@@ -576,7 +580,7 @@ describe("PackageManager", function () {
     function installedAt(root, dirname) {
       const packagesDir = path.join(root, "packages");
       const packagePath = path.join(packagesDir, dirname);
-      fs.makeTreeSync(packagePath);
+      fs.mkdirSync(packagePath, { recursive: true });
       return packagePath;
     }
 
@@ -596,7 +600,7 @@ describe("PackageManager", function () {
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.ok(!lumine.config.get("core.disabledPackages").includes("something"));
       assert.equal(fs.existsSync(packagePath), false);
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("awaits the core's atomic unload of an active package", async (testContext) => {
@@ -620,7 +624,7 @@ describe("PackageManager", function () {
       });
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.equal(uninstallCallback.mock.calls.at(-1).arguments[0], undefined);
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("leaves the loaded package alone when a shadowed copy is uninstalled", async (testContext) => {
@@ -652,7 +656,7 @@ describe("PackageManager", function () {
       assert.equal(lumine.packages.reconcilePackage.mock.callCount(), 0);
       assert.equal(fs.existsSync(shadowedPath), false);
       assert.equal(fs.existsSync(loadedPath), true);
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("loads whichever copy is left and preserves the disabled slot", async (testContext) => {
@@ -687,14 +691,14 @@ describe("PackageManager", function () {
         packagePath,
       });
       assert.ok(lumine.config.get("core.disabledPackages").includes("search-panel"));
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("defers a native fallback until restart", async (testContext) => {
       const root = tempRoot("lumine-uninstall-restart-");
       const packagePath = installedAt(root, "table-editor");
       const nativeDirectory = path.join(packagePath, "node_modules", "native-fixture");
-      fs.makeTreeSync(nativeDirectory);
+      fs.mkdirSync(nativeDirectory, { recursive: true });
       fs.writeFileSync(path.join(nativeDirectory, "binding.node"), "native fixture");
       const getLoadedPackageResult4 = {
         name: "table-editor",
@@ -724,7 +728,7 @@ describe("PackageManager", function () {
       });
       assert.equal(lumine.packages.reconcilePackage.mock.callCount(), 0);
       globalThis.assertCalledWith(packageManager.notifyRestartRequired, "table-editor");
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("awaits restoration of the remaining copy before completing", async (testContext) => {
@@ -768,7 +772,7 @@ describe("PackageManager", function () {
       await uninstall;
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.equal(uninstallCallback.mock.calls.at(-1).arguments[0], undefined);
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("reports an uninstall failure when the remaining copy cannot be restored", async (testContext) => {
@@ -808,7 +812,7 @@ describe("PackageManager", function () {
         uninstallCallback.mock.calls.at(-1).arguments[0].message,
         "cannot load bundled package",
       );
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("restores the previous lifecycle when removal fails and the package remains", async (testContext) => {
@@ -851,7 +855,7 @@ describe("PackageManager", function () {
       ]);
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.equal(uninstallCallback.mock.calls.at(-1).arguments[0].message, "directory is locked");
-      fs.removeSync(root);
+      removeFixture(root);
     });
 
     it("removes only a user package symlink and preserves its source directory", async (testContext) => {
@@ -860,8 +864,8 @@ describe("PackageManager", function () {
       const sourceDir = path.join(root, "linked-package-source");
       const packagePath = path.join(packagesDir, "linked-package");
       const sourceFile = path.join(sourceDir, "keep.txt");
-      fs.makeTreeSync(packagesDir);
-      fs.makeTreeSync(sourceDir);
+      fs.mkdirSync(packagesDir, { recursive: true });
+      fs.mkdirSync(sourceDir, { recursive: true });
       fs.writeFileSync(sourceFile, "keep");
       fs.symlinkSync(sourceDir, packagePath, process.platform === "win32" ? "junction" : "dir");
       testContext.mock.method(lumine.packages, "getAvailablePackage", () => undefined);
@@ -875,17 +879,31 @@ describe("PackageManager", function () {
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
       }
-      fs.removeSync(root);
+      removeFixture(root);
 
       assert.equal(packageEntryExists, false);
       assert.equal(sourceFileExists, true);
+    });
+
+    it("uninstalls a broken package link even after the source disappears", async (t) => {
+      const root = tempRoot("lumine-missing-link-");
+      t.after(() => removeFixture(root));
+      const source = path.join(root, "gone");
+      const packagePath = path.join(root, "linked-package");
+      fs.mkdirSync(source);
+      fs.symlinkSync(source, packagePath, process.platform === "win32" ? "junction" : "dir");
+      fs.rmdirSync(source);
+      assert.equal(fs.lstatSync(packagePath).isSymbolicLink(), true);
+      t.mock.method(lumine.packages, "getAvailablePackage", () => undefined);
+      await packageManager.uninstall({ name: "linked-package", path: packagePath });
+      assert.equal(fs.lstatSync(packagePath, { throwIfNoEntry: false }), undefined);
     });
   });
 
   describe("::removePackageDir()", function () {
     it("removes a directory tree asynchronously, including nested folders", async () => {
       const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lumine-rm-")));
-      fs.makeTreeSync(path.join(dir, "node_modules", "dep", "deep"));
+      fs.mkdirSync(path.join(dir, "node_modules", "dep", "deep"), { recursive: true });
       fs.writeFileSync(path.join(dir, "node_modules", "dep", "deep", "index.js"), "x");
       assert.equal(fs.existsSync(dir), true);
 
@@ -986,7 +1004,7 @@ describe("PackageManager", function () {
       }
       const index = lumine.packages.packageDirPaths.indexOf(root);
       if (index >= 0) lumine.packages.packageDirPaths.splice(index, 1);
-      if (root) fs.removeSync(root);
+      if (root) removeFixture(root);
       lumine.packages.refreshPackageIndex(target);
     });
 
@@ -1246,7 +1264,7 @@ describe("PackageManager", function () {
           "original files",
         );
       } finally {
-        fs.removeSync(fixture.root);
+        removeFixture(fixture.root);
       }
     });
 
@@ -1336,7 +1354,7 @@ describe("PackageManager", function () {
             );
           }
         } finally {
-          fs.removeSync(fixture.root);
+          removeFixture(fixture.root);
         }
       });
     }
