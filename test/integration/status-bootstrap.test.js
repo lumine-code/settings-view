@@ -6,6 +6,13 @@ const windowService = require("../../spec/helpers/window-service");
 
 describe("settings icon constructor bootstrap", () => {
   let pack, bar, lease;
+
+  function loaded(name) {
+    // Linked packages and their modules can have different path spellings.
+    const filename = require.resolve(path.join(pack.path, "lib", name));
+    return Object.values(require.cache).some((entry) => entry?.filename === filename);
+  }
+
   beforeEach(async () => {
     await lumine.packages.activatePackage("status-bar");
     if (lumine.packages.isPackageLoaded("settings-view"))
@@ -28,11 +35,7 @@ describe("settings icon constructor bootstrap", () => {
       .getRightTiles()
       .find((entry) => entry.getItem().element?.matches(".settings-icon"));
     assert.notEqual(tile, undefined);
-    const filename = path.join(__dirname, "../../spec", "../lib/settings-icon-status-view.js");
-    assert.equal(
-      Object.values(require.cache).some((entry) => entry?.filename === filename),
-      false,
-    );
+    assert.equal(loaded("settings-icon-status-view.js"), false);
     const currentRequire = createRequire(path.join(pack.path, "package.json"));
     const Constructor = currentRequire("./lib/settings-icon-status-view");
     assert.equal(Constructor, pack.mainModule.SettingsIconStatusView);
@@ -40,8 +43,6 @@ describe("settings icon constructor bootstrap", () => {
   });
 
   it("loads the requested panel without evaluating unrelated package and catalog views", async () => {
-    const modules = () => new Set(Object.values(require.cache).map((entry) => entry?.filename));
-    const loaded = (name) => modules().has(path.join(pack.path, "lib", name));
     const view = await pack.mainModule.openSettingsView("lumine://config/editor");
     await conditionPromise(() => view.activePanel?.name === "Editor");
     assert.equal(loaded("editor-panel.jsx"), true);
