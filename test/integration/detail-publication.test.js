@@ -35,9 +35,7 @@ describe("Package Detail README publication ownership", () => {
       originKey: "github:audit/owned-detail",
       resolvedSha: "old-owned-sha",
     };
-    view = new PackageDetailView({ name: metadata.name, metadata }, settings, manager, {
-      getSnippets: () => ({}),
-    });
+    view = new PackageDetailView({ name: metadata.name, metadata }, settings, manager);
     globalThis.attachToDOM(view.element);
   });
   afterEach(async () => {

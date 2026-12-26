@@ -7,11 +7,6 @@ const os = require("node:os");
 const { createRequire } = require("node:module");
 const PackageManager = require("../../lib/package-manager");
 let scopeContext;
-const SnippetsProvider = {
-  getSnippets() {
-    return {};
-  },
-};
 
 const wait = timeoutPromise;
 
@@ -32,7 +27,7 @@ describe("SettingsView", function () {
     // `openSetting` records into a module singleton, so specs below would
     // otherwise seed the Search panel for every later spec in the run.
     await recentSettings.clear();
-    settingsView = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
+    settingsView = main.createSettingsView({ packageManager });
     t.mock.method(settingsView, "initializePanels");
 
     await conditionPromise(() => settingsView.initializePanels.mock.callCount() > 0);
@@ -386,7 +381,7 @@ describe("SettingsView", function () {
 
     it("defaults to the Search panel when settings search is enabled", () => {
       lumine.config.set("settings-view.enableSettingsSearch", true);
-      const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
+      const view = main.createSettingsView({ packageManager });
       globalThis.attachToDOM(view.element);
       view.initializePanels();
       assert.deepEqual(view.activePanel, { name: "Search", options: {} });
@@ -395,7 +390,7 @@ describe("SettingsView", function () {
 
     it("falls back to the Core panel when settings search is disabled", () => {
       lumine.config.set("settings-view.enableSettingsSearch", false);
-      const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
+      const view = main.createSettingsView({ packageManager });
       globalThis.attachToDOM(view.element);
       view.initializePanels();
       assert.deepEqual(view.activePanel, { name: "Core", options: {} });
@@ -404,7 +399,7 @@ describe("SettingsView", function () {
 
     it("focuses the search editor rather than the panel that contains it", () => {
       lumine.config.set("settings-view.enableSettingsSearch", true);
-      const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
+      const view = main.createSettingsView({ packageManager });
       globalThis.attachToDOM(view.element);
       view.initializePanels();
       const searchEditor = view.panelsByName["Search"].refs.searchEditor.element;
@@ -774,10 +769,7 @@ describe("SettingsView", function () {
       });
 
       it("recreates an origin-keyed detail panel when a selected ref changes the package name", () => {
-        settingsView = main.createSettingsView({
-          packageManager,
-          snippetsProvider: SnippetsProvider,
-        });
+        settingsView = main.createSettingsView({ packageManager });
         const originKey = "github.com/owner/renamed-package";
         const detailInitial = settingsView.getOrCreatePanel(`origin:${originKey}`, {
           pack: {

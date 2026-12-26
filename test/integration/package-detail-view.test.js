@@ -7,11 +7,6 @@ const path = require("path");
 const PackageDetailView = require("../../lib/package-detail-view");
 const PackageManager = require("../../lib/package-manager");
 const SettingsView = require("../../lib/settings-view");
-const SnippetsProvider = {
-  getSnippets() {
-    return {};
-  },
-};
 
 describe("PackageDetailView", function () {
   let packageManager = null;
@@ -43,7 +38,6 @@ describe("PackageDetailView", function () {
       { ...packageData, name: packageName, metadata: packageData },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
     return view.beforeShow(opts);
   };
@@ -60,7 +54,6 @@ describe("PackageDetailView", function () {
       { ...packageData, name: packageName, metadata: packageData },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
     return view.beforeShow(opts);
   };
@@ -68,7 +61,7 @@ describe("PackageDetailView", function () {
   it("renders a package when provided in `initialize`", function () {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     // Perhaps there are more things to assert here.
     assert.equal(view.refs.title.textContent, "Package With Config");
@@ -79,7 +72,7 @@ describe("PackageDetailView", function () {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
 
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     assert.equal(renderReadme.mock.callCount(), 1);
   });
@@ -87,7 +80,7 @@ describe("PackageDetailView", function () {
   it("always routes Markdown files through the deferred preview opener", (testContext) => {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
     const openResult = Promise.resolve();
     testContext.mock.method(lumine.workspace, "open", () => openResult);
 
@@ -101,7 +94,7 @@ describe("PackageDetailView", function () {
     const pack = lumine.packages.getLoadedPackage("package-with-config");
     const settingsView = new SettingsView();
     const showToc = testContext.mock.method(settingsView, "showTableOfContents");
-    view = new PackageDetailView(pack, settingsView, packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, settingsView, packageManager);
 
     // Sections stack in one long scrolling list, so nothing is hidden…
     const settingsSection = view.refs.sections.querySelector('[data-section="settings"]');
@@ -140,7 +133,7 @@ describe("PackageDetailView", function () {
     const settingsView = new SettingsView();
     const showToc = testContext.mock.method(settingsView, "showTableOfContents");
 
-    view = new PackageDetailView(pack, settingsView, packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, settingsView, packageManager);
 
     const grammarSection = view.refs.sections.querySelector('[data-section="grammars"]');
     const grammarPanels = grammarSection.querySelectorAll(".settings-panel");
@@ -166,7 +159,7 @@ describe("PackageDetailView", function () {
     const pack = lumine.packages.getLoadedPackage("package-with-config");
     const settingsView = new SettingsView();
     const showToc = testContext.mock.method(settingsView, "showTableOfContents");
-    view = new PackageDetailView(pack, settingsView, packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, settingsView, packageManager);
 
     view.updateInstalledState();
 
@@ -182,7 +175,7 @@ describe("PackageDetailView", function () {
     const pack = lumine.packages.getLoadedPackage("package-with-config");
     const settingsView = new SettingsView();
     const showToc = testContext.mock.method(settingsView, "showTableOfContents");
-    view = new PackageDetailView(pack, settingsView, packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, settingsView, packageManager);
 
     const sectionKeys = () =>
       Array.from(view.refs.sections.children).map((element) => element.dataset.section);
@@ -238,12 +231,7 @@ describe("PackageDetailView", function () {
       metadata: loadedPackage.metadata,
     };
 
-    view = new PackageDetailView(
-      shadowedCopy,
-      new SettingsView(),
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView(shadowedCopy, new SettingsView(), packageManager);
 
     const sectionKeys = Array.from(view.refs.sections.children).map(
       (element) => element.dataset.section,
@@ -257,7 +245,7 @@ describe("PackageDetailView", function () {
     const openDetailView = (fixture, settingsView = new SettingsView()) => {
       lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", fixture));
       const pack = lumine.packages.getLoadedPackage(fixture);
-      view = new PackageDetailView(pack, settingsView, packageManager, SnippetsProvider);
+      view = new PackageDetailView(pack, settingsView, packageManager);
       return view;
     };
     const docsSection = () => view.refs.sections.querySelector('[data-section="docs"]');
@@ -356,7 +344,6 @@ describe("PackageDetailView", function () {
       { ...metadata, path: packagePath, metadata },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
     const settingsSection = () => view.refs.sections.querySelector('[data-section="settings"]');
     assert.equal(settingsSection(), null);
@@ -375,7 +362,7 @@ describe("PackageDetailView", function () {
     const pack = lumine.packages.getLoadedPackage("package-with-readme");
     const render = testContext.mock.method(lumine.tools.markdown, "render");
 
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     assert.ok(render.mock.callCount() > 0);
     assert.equal(
@@ -387,7 +374,7 @@ describe("PackageDetailView", function () {
   it("shows only the README while a version other than the installed one is selected", function () {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     const readmeSection = view.refs.sections.querySelector('[data-section="readme"]');
     const settingsSection = view.refs.sections.querySelector('[data-section="settings"]');
@@ -420,12 +407,7 @@ describe("PackageDetailView", function () {
       license: "MIT",
       licenseSource: `https://github.com/owner/pkg-with-license/blob/${sha}/LICENSE`,
     };
-    view = new PackageDetailView(
-      { ...metadata, metadata },
-      new SettingsView(),
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView({ ...metadata, metadata }, new SettingsView(), packageManager);
 
     assert.equal(view.packageCard.element.querySelector(".package-license").textContent, "MIT");
     // The license is no longer a section of its own in the list.
@@ -457,12 +439,7 @@ describe("PackageDetailView", function () {
       readme: "# pkg-lazy-license",
       license: "MIT",
     };
-    view = new PackageDetailView(
-      { ...metadata, metadata },
-      new SettingsView(),
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView({ ...metadata, metadata }, new SettingsView(), packageManager);
 
     // Merely opening the package fetches nothing: the SPDX id is on the card and
     // the file name is only needed when the button is used.
@@ -497,12 +474,7 @@ describe("PackageDetailView", function () {
       readme: "# pkg-notices",
       license: "MIT",
     };
-    view = new PackageDetailView(
-      { ...metadata, metadata },
-      new SettingsView(),
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView({ ...metadata, metadata }, new SettingsView(), packageManager);
     assert.equal(loadNotices.mock.callCount(), 0);
     assert.notEqual(view.refs.noticesButton.style.display, "none");
     await view.openThirdPartyNotices();
@@ -522,7 +494,7 @@ describe("PackageDetailView", function () {
         path.join(__dirname, "../../spec/fixtures", "package-with-config"),
       );
       const pack = lumine.packages.getLoadedPackage("package-with-config");
-      view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+      view = new PackageDetailView(pack, new SettingsView(), packageManager);
       view.pack = { ...pack, path: directory, metadata: { name: pack.name, license: "MIT" } };
       view.updateFileButtons();
       testContext.mock.method(view, "openMarkdownFile", () => {});
@@ -541,7 +513,7 @@ describe("PackageDetailView", function () {
   it("hides the LICENSE button for a package with no license at all", function () {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     assert.equal(view.licensePath, null);
     assert.equal(view.refs.licenseButton.style.display, "none");
@@ -550,7 +522,7 @@ describe("PackageDetailView", function () {
   it("scrolls to the Settings section when the Settings button opens it", (testContext) => {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-config"));
     const pack = lumine.packages.getLoadedPackage("package-with-config");
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     // Opening via the card's Settings button scrolls straight to that section,
     // beating the scroll position the panel was last left at.
@@ -581,7 +553,6 @@ describe("PackageDetailView", function () {
       { ...metadata, name: "shadowed-pkg", metadata, isShadowed: true, packageKind: "builtin" },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
 
     // The embedded card must reflect the shadow state even though its metadata
@@ -603,12 +574,7 @@ describe("PackageDetailView", function () {
       engines: { lumine: "*" },
       readme: "# Title\n\nintro\n\n## Features\n\n- a\n\n## Usage\n\ntext",
     };
-    view = new PackageDetailView(
-      { ...metadata, metadata },
-      settingsView,
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView({ ...metadata, metadata }, settingsView, packageManager);
 
     assert.ok(showToc.mock.callCount() > 0);
     const entries = showToc.mock.calls.at(-1).arguments[0];
@@ -644,7 +610,6 @@ describe("PackageDetailView", function () {
       { name: "package-with-config" },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
 
     // The package is already loaded locally, so no registry request is made.
@@ -670,12 +635,7 @@ describe("PackageDetailView", function () {
       engines: { lumine: "*" },
     };
 
-    view = new PackageDetailView(
-      { ...metadata, metadata },
-      new SettingsView(),
-      packageManager,
-      SnippetsProvider,
-    );
+    view = new PackageDetailView({ ...metadata, metadata }, new SettingsView(), packageManager);
 
     assert.equal(view.pack.metadata.repository, metadata.repository);
     assert.equal(view.readmePath, null);
@@ -690,7 +650,6 @@ describe("PackageDetailView", function () {
       { name: "nonexistent-package" },
       new SettingsView(),
       packageManager,
-      SnippetsProvider,
     );
 
     assert.equal(packageManager.client.package.mock.callCount(), 0);
@@ -733,7 +692,7 @@ describe("PackageDetailView", function () {
     lumine.packages.loadPackage(path.join(__dirname, "../../spec/fixtures", "package-with-readme"));
     const pack = lumine.packages.getLoadedPackage("package-with-readme");
     delete pack.path;
-    view = new PackageDetailView(pack, new SettingsView(), packageManager, SnippetsProvider);
+    view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     assert.notEqual(view.packageCard, undefined);
     assert.equal(view.packageCard.refs.packageName.textContent, "package-with-readme");

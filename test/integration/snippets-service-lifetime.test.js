@@ -83,6 +83,51 @@ describe("Settings Snippets service ownership", () => {
     );
   }
 
+  it("keeps prototype-like prefixes and the first non-null entry from the exact package", async (t) => {
+    const catalog = snippetService(t, "unused", true);
+    const row = (prefix) => ({ prefix, name: prefix, body: "body", selector: ".source.fixture" });
+    const record = (directory, snippets) => ({
+      name: path.join(directory, "snippets", "main.json"),
+      properties: { snippets },
+    });
+    catalog.service.getUnparsedSnippets.mock.mockImplementation(() => [
+      record(fixturePath + "-extra", { constructor: row("wrong-package") }),
+      record(fixturePath, { constructor: null, toString: row("toString") }),
+      record(fixturePath, {
+        constructor: row("constructor"),
+        toString: row("duplicate"),
+        ["__proto__"]: row("__proto__"),
+      }),
+    ]);
+    provide(catalog);
+    openDetail(t);
+    await Promise.resolve();
+    assert.deepEqual(prefixes().sort(), ["__proto__", "constructor", "toString"]);
+  });
+
+  it("only keeps a tooltip on the most recently viewed snippet", async (t) => {
+    const catalog = snippetService(t, "multiple", true);
+    const snippet = (prefix) => ({ prefix, name: prefix, body: "Body " + prefix });
+    catalog.service.getUnparsedSnippets.mock.mockImplementation(() => [
+      {
+        name: path.join(fixturePath, "snippets", "multiple.json"),
+        properties: { snippets: { a: snippet("a"), b: snippet("b") } },
+      },
+    ]);
+    provide(catalog);
+    openDetail(t);
+    await Promise.resolve();
+    const [first, second] = detail.element.querySelectorAll(".snippet-view-btn");
+    first.click();
+    second.click();
+    assert.deepEqual(lumine.tooltips.findTooltips(first), []);
+    assert.equal(lumine.tooltips.findTooltips(second).length, 1);
+    assert.equal(document.querySelector(".snippet-body-tooltip").textContent, "Body b");
+    second.click();
+    assert.equal(document.querySelector(".snippet-body-tooltip.in"), null);
+    assert.equal(lumine.tooltips.findTooltips(second).length, 1);
+  });
+
   it("observes readiness only while its package detail is open", async (t) => {
     const pending = snippetService(t, "pending");
     provide(pending);
@@ -189,13 +234,18 @@ describe("Settings Snippets service ownership", () => {
     assert.deepEqual(prefixes(), ["current"]);
   });
 
-  it("releases tooltip registrations when rows refresh, change providers or close", async (t) => {
+  it("registers on first click and retires old actions on refresh, replacement and close", async (t) => {
+    const write = t.mock.method(lumine.clipboard, "write", () => {});
     provide(snippetService(t, "original", true));
     openDetail(t);
     await Promise.resolve();
     const button = () => detail.element.querySelector(".snippet-view-btn");
+    const copy = () => detail.element.querySelector(".snippet-copy-btn");
     const first = button();
+    const firstCopy = copy();
+    assert.deepEqual(lumine.tooltips.findTooltips(first), []);
     first.click();
+    assert.equal(lumine.tooltips.findTooltips(first).length, 1);
     await conditionPromise(
       () => document.querySelector(".snippet-body-tooltip"),
       "the first snippet tooltip",
@@ -206,14 +256,70 @@ describe("Settings Snippets service ownership", () => {
     assert.notEqual(refreshed, first);
     assert.deepEqual(lumine.tooltips.findTooltips(first), []);
     assert.ok(!(document.querySelector(".snippet-body-tooltip") instanceof HTMLElement));
+    first.click();
+    firstCopy.click();
+    assert.equal(write.mock.callCount(), 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(first), []);
 
+    const refreshedCopy = copy();
+    refreshed.click();
+    assert.equal(lumine.tooltips.findTooltips(refreshed).length, 1);
     provide(snippetService(t, "replacement", true));
     await Promise.resolve();
     const replacement = button();
+    const replacementCopy = copy();
     assert.deepEqual(lumine.tooltips.findTooltips(refreshed), []);
+    assert.deepEqual(lumine.tooltips.findTooltips(replacement), []);
+    refreshedCopy.click();
+    assert.equal(write.mock.callCount(), 0);
+    replacement.click();
+    assert.ok(
+      document.querySelector(".snippet-body-tooltip").textContent.includes("Body for replacement"),
+    );
     assert.equal(lumine.tooltips.findTooltips(replacement).length, 1);
+    replacementCopy.click();
+    assert.equal(write.mock.callCount(), 1);
+    assert.ok(write.mock.calls[0].arguments[0].includes("Body for replacement"));
 
     await settings.destroy();
+    replacement.click();
+    replacementCopy.click();
     assert.deepEqual(lumine.tooltips.findTooltips(replacement), []);
+    assert.equal(write.mock.callCount(), 1);
+  });
+
+  it("does not copy from an owner replaced while obtaining the snippet path", async (t) => {
+    const write = t.mock.method(lumine.clipboard, "write", () => {});
+    const first = snippetService(t, "first", true);
+    first.service.getUserSnippetsPath = () => {
+      provide(snippetService(t, "next", true));
+      return "snippets.json";
+    };
+    provide(first);
+    openDetail(t);
+    await Promise.resolve();
+    detail.element.querySelector(".snippet-copy-btn").click();
+    await Promise.resolve();
+    assert.equal(write.mock.callCount(), 0);
+    assert.deepEqual(prefixes(), ["next"]);
+  });
+
+  globalThis.itWithDocumentFocus("opens the first tooltip on keyboard activation", async (t) => {
+    const { ipcRenderer } = require("electron");
+    provide(snippetService(t, "keyboard", true));
+    openDetail(t);
+    // Let Settings finish its initial focus restoration before focusing View.
+    await conditionPromise(() => settings.panelCreateCallbacks.Core, "Settings navigation");
+    const button = detail.element.querySelector(".snippet-view-btn");
+    button.focus({ preventScroll: true });
+    assert.equal(document.activeElement, button);
+    for (const type of ["keyDown", "char", "keyUp"])
+      await ipcRenderer.invoke("lumine:window", "sendInputEvent", { type, keyCode: "Enter" });
+    await conditionPromise(
+      () =>
+        document.querySelector(".snippet-body-tooltip")?.textContent.includes("Body for keyboard"),
+      "keyboard tooltip",
+    );
+    assert.equal(lumine.tooltips.findTooltips(button).length, 1);
   });
 });

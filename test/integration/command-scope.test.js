@@ -21,7 +21,6 @@ describe("Settings command scopes", () => {
         { ...metadata, metadata },
         settings,
         new PackageManager(),
-        { getSnippets: () => ({}) },
       );
       const docs = new PackageDocsView(
         path.join(__dirname, "../../spec/fixtures", "package-with-docs"),

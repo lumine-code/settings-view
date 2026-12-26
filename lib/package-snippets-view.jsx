@@ -11,7 +11,16 @@ module.exports = class PackageSnippetsView {
     this.packagePath = path.join(pack.path, path.sep);
     etch.initialize(this);
     this.snippetsSource = null;
-    this.disposables = new CompositeDisposable(new Disposable(() => this.rowDisposables.dispose()));
+    const body = this.refs.snippets;
+    const handleClick = (event) => this.handleSnippetClick(event);
+    body.addEventListener("click", handleClick, true);
+    this.disposables = new CompositeDisposable(
+      new Disposable(() => {
+        body.removeEventListener("click", handleClick, true);
+        this.tooltip?.registration.dispose();
+        this.tooltip = null;
+      }),
+    );
     this.renderSnippets([]);
 
     const packagesWithSnippetsDisabled =
@@ -102,18 +111,13 @@ module.exports = class PackageSnippetsView {
   }
 
   getSnippetProperties(service) {
-    const packageProperties = {};
+    // Prefixes such as "constructor" and "toString" are ordinary keys.
+    const packageProperties = Object.create(null);
     for (const { name, properties } of service.getUnparsedSnippets()) {
-      if (name && name.indexOf && name.indexOf(this.packagePath) === 0) {
-        const object = properties.snippets != null ? properties.snippets : {};
-        for (let key in object) {
-          const snippet = object[key];
-          if (snippet != null) {
-            if (packageProperties[key] == null) {
-              packageProperties[key] = snippet;
-            }
-          }
-        }
+      if (typeof name !== "string" || !name.startsWith(this.packagePath)) continue;
+      const entries = properties.snippets ?? {};
+      for (const key of Object.keys(entries)) {
+        if (entries[key] != null) packageProperties[key] ??= entries[key];
       }
     }
 
@@ -186,17 +190,15 @@ module.exports = class PackageSnippetsView {
       lumine.config.get("core.packagesWithSnippetsDisabled") || [];
     const snippetsDisabled = packagesWithSnippetsDisabled.includes(this.namespace);
 
-    this.rowDisposables?.dispose();
-    this.rowDisposables = new CompositeDisposable();
-    this.refs.snippets.innerHTML = "";
+    this.tooltip?.registration.dispose();
+    this.tooltip = null;
+    this.buttons = new WeakMap();
+    const document = this.refs.snippets.ownerDocument;
+    const rows = document.createDocumentFragment();
 
     const anyWithCommand = snippets.some((s) => "command" in s);
 
-    if (snippetsDisabled) {
-      this.refs.snippets.classList.add("text-subtle");
-    } else {
-      this.refs.snippets.classList.remove("text-subtle");
-    }
+    this.refs.snippets.classList.toggle("text-subtle", snippetsDisabled);
 
     for (let { body, bodyText, command, name, packageName, prefix, selector } of snippets) {
       if (name == null) {
@@ -245,22 +247,20 @@ module.exports = class PackageSnippetsView {
       bodyTd.classList.add("snippet-body");
       row.appendChild(bodyTd);
 
-      this.refs.snippets.appendChild(row);
+      rows.appendChild(row);
       this.createButtonsForSnippetRow(bodyTd, { body, prefix, scope: selector, name, command });
     }
 
-    if (this.refs.snippets.children.length > 0) {
-      this.element.style.display = "";
-    } else {
-      this.element.style.display = "none";
-    }
+    this.refs.snippets.replaceChildren(rows);
+    this.element.style.display = snippets.length > 0 ? "" : "none";
 
     // The “Command” column should only be shown if at least one snippet is
     // mapped to a command name.
     this.refs.headingCommand.style.display = anyWithCommand ? "" : "none";
   }
 
-  createButtonsForSnippetRow(td, { scope, body, name, prefix, command }) {
+  createButtonsForSnippetRow(td, snippet) {
+    const document = td.ownerDocument;
     let buttonContainer = document.createElement("div");
     buttonContainer.classList.add("btn-group", "btn-group-xs");
 
@@ -271,27 +271,12 @@ module.exports = class PackageSnippetsView {
     viewButton.textContent = "View";
     viewButton.classList.add("btn", "snippet-view-btn");
 
-    let tooltip = lumine.tooltips.add(viewButton, {
-      title: body,
-      html: false,
-      trigger: "click",
-      placement: "auto left",
-      class: "snippet-body-tooltip",
-    });
-
     copyButton.setAttribute("type", "button");
     copyButton.textContent = "Copy";
     copyButton.classList.add("btn", "snippet-copy-btn");
 
-    const copy = (event) => {
-      event.preventDefault();
-      return this.writeSnippetToClipboard({ scope, body, name, prefix, command });
-    };
-    copyButton.addEventListener("click", copy);
-    this.rowDisposables.add(
-      tooltip,
-      new Disposable(() => copyButton.removeEventListener("click", copy)),
-    );
+    this.buttons.set(viewButton, snippet);
+    this.buttons.set(copyButton, snippet);
 
     buttonContainer.appendChild(viewButton);
     buttonContainer.appendChild(copyButton);
@@ -299,8 +284,32 @@ module.exports = class PackageSnippetsView {
     td.appendChild(buttonContainer);
   }
 
+  handleSnippetClick(event) {
+    const button = event.target.closest?.("button");
+    const snippet = this.buttons.get(button);
+    if (!snippet) return;
+    if (button.classList.contains("snippet-copy-btn")) {
+      event.preventDefault();
+      return this.writeSnippetToClipboard(snippet);
+    }
+    // The table captures the click before the target handles it. The native
+    // tooltip therefore sees this very click, including keyboard activation.
+    if (this.tooltip?.button === button) return;
+    this.tooltip?.registration.dispose();
+    const registration = lumine.tooltips.add(button, {
+      title: snippet.body,
+      html: false,
+      trigger: "click",
+      placement: "auto left",
+      class: "snippet-body-tooltip",
+    });
+    this.tooltip = { button, registration };
+  }
+
   writeSnippetToClipboard({ scope, body, name, prefix, command }) {
-    const extension = path.extname(this.snippetsSource.service.getUserSnippetsPath());
+    const source = this.snippetsSource;
+    const extension = path.extname(source.service.getUserSnippetsPath());
+    if (source !== this.snippetsSource) return;
     const snippet = {
       ...(prefix ? { prefix } : {}),
       ...(command ? { command } : {}),
