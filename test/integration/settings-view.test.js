@@ -70,9 +70,9 @@ describe("SettingsView", function () {
         { name: packageName, metadata, path: packagePath },
       ]);
     } finally {
-      lumine.application.getResourcePath.and?.callThrough();
-      lumine.packages.getLoadedPackages.and?.callThrough();
-      lumine.packages.resolvePackagePath.and?.callThrough();
+      lumine.application.getResourcePath.mock?.restore();
+      lumine.packages.getLoadedPackages.mock?.restore();
+      lumine.packages.resolvePackagePath.mock?.restore();
       if (fs.existsSync(resourceMetadataPath)) {
         delete require.cache[require.resolve(resourceMetadataPath)];
         fs.rmSync(resourceMetadataPath, { force: true });
