@@ -13,7 +13,7 @@ const { CompositeDisposable, Disposable, TextEditor } = require("lumine");
 
 const PackageCard = require("./package-card");
 const notifyPackageError = require("./notify-error");
-const { openExternal, packageOrigin } = require("./utils");
+const { loadingDelay, openExternal, packageOrigin } = require("./utils");
 const { normalizeCatalogSource } = require("./package-catalog-client");
 
 const PackageNameRegex = /config\/install\/(?:package|theme):([a-z0-9-_]+)/i;
@@ -82,6 +82,7 @@ module.exports = class InstallPanel {
     this.disposables.add(new Disposable(() => clearTimeout(searchTimer)));
     this.disposables.add(
       lumine.commands.add(this.refs.searchEditor.element, "core:confirm", () => {
+        clearTimeout(searchTimer);
         this.performSearch();
       }),
     );
@@ -97,6 +98,9 @@ module.exports = class InstallPanel {
         // Sources changed — re-fetch on the next search instead of reusing the
         // data fetched from the old source list.
         this.catalogFetched = false;
+        this.catalogPackages = [];
+        this.refs.browseContainer.inert = true;
+        if (!this.currentGitPackageCard) this.setSearchPending(true);
         this.catalogPromise = this.loadCatalog({ cacheOnly: true });
       }),
     );
@@ -111,13 +115,11 @@ module.exports = class InstallPanel {
     this.searchGeneration = (this.searchGeneration || 0) + 1;
     this.catalogGeneration = (this.catalogGeneration || 0) + 1;
     this.abandonCatalogLoad();
-    const gitCard = this.currentGitPackageCard;
-    this.currentGitPackageCard = null;
+    this.retireGitPackageCard();
     this.clearSourceEditors();
     this.sourceDisposables.dispose();
     this.clearPackageCards(this.catalogPackageCards);
     this.clearPackageCards(this.browsePackageCards);
-    gitCard?.destroy();
     if (this.catalogProgressTooltip) this.catalogProgressTooltip.dispose();
     this.disposables.dispose();
     return (this.destruction = etch.destroy(this));
@@ -387,35 +389,39 @@ module.exports = class InstallPanel {
 
   clearSearchResults() {
     const generation = (this.searchGeneration = (this.searchGeneration || 0) + 1);
-    const card = this.currentGitPackageCard;
-    this.currentGitPackageCard = null;
-    card?.destroy();
+    this.retireGitPackageCard();
     this.clearPackageCards(this.catalogPackageCards);
     if (this.destroyed || generation !== this.searchGeneration) return;
+    this.setSearchPending(false);
     this.refs.resultsContainer.innerHTML = "";
     this.refs.searchMessage.style.display = "none";
   }
 
   showGitHubOnlyMessage(_query) {
-    if (this.currentGitPackageCard) {
-      this.currentGitPackageCard.destroy();
-      this.currentGitPackageCard = null;
-    }
-
+    this.retireGitPackageCard();
+    this.setSearchPending(false);
     this.refs.resultsContainer.innerHTML = "";
     this.clearPackageCards(this.catalogPackageCards);
     this.refs.searchMessage.textContent = `No packages match “${_query}”. You can also enter owner/repo directly.`;
     this.refs.searchMessage.style.display = "";
   }
 
+  retireGitPackageCard() {
+    clearTimeout(this.manualLoadingTimer);
+    const card = this.currentGitPackageCard;
+    this.currentGitPackageCard = null;
+    if (!card) return;
+    // Keep a visible row under the same ownership as other search results
+    // until the new selection is ready. A staged card can retire immediately.
+    if (this.refs.resultsContainer.contains(card.element)) this.catalogPackageCards.push(card);
+    else card.destroy();
+  }
+
   showGitInstallPackageCard(pack) {
     if (this.destroyed) return;
     const generation = (this.searchGeneration = (this.searchGeneration || 0) + 1);
-    this.clearPackageCards(this.catalogPackageCards);
+    this.retireGitPackageCard();
     this.refs.searchMessage.style.display = "none";
-    const previous = this.currentGitPackageCard;
-    this.currentGitPackageCard = null;
-    previous?.destroy();
     const current = () => !this.destroyed && generation === this.searchGeneration;
     if (!current()) return;
 
@@ -431,11 +437,14 @@ module.exports = class InstallPanel {
       return;
     }
     this.currentGitPackageCard = card;
-    this.updatePagination(0);
-    this.currentGitPackageCard.displayGitPackageInstallInformation();
-    this.replaceCurrentGitPackageCardView();
+    card.displayGitPackageInstallInformation();
 
     if (typeof this.catalogClient.hydrateManualSource === "function") {
+      this.setSearchPending(true);
+      this.manualLoadingTimer = setTimeout(() => {
+        if (current() && this.currentGitPackageCard === card)
+          this.replaceCurrentGitPackageCardView();
+      }, loadingDelay);
       this.catalogClient.hydrateManualSource(pack.installSource).then(
         (hydrated) => {
           if (current() && this.currentGitPackageCard === card)
@@ -450,15 +459,13 @@ module.exports = class InstallPanel {
             error: error.message,
           }),
       );
-    }
+    } else this.replaceCurrentGitPackageCardView();
   }
 
   updateGitPackageCard(pack) {
     if (this.destroyed) return;
     const generation = this.searchGeneration;
-    const previous = this.currentGitPackageCard;
-    this.currentGitPackageCard = null;
-    previous?.destroy();
+    this.retireGitPackageCard();
     if (this.destroyed || generation !== this.searchGeneration) return;
 
     const card = this.getPackageCardView(pack);
@@ -480,8 +487,11 @@ module.exports = class InstallPanel {
       card !== this.currentGitPackageCard
     )
       return;
-    this.refs.resultsContainer.innerHTML = "";
-    this.addPackageCardView(this.refs.resultsContainer, card);
+    const fragment = document.createDocumentFragment();
+    this.addPackageCardView(fragment, card);
+    this.refs.resultsContainer.replaceChildren(fragment);
+    this.updatePagination(0);
+    this.setSearchPending(false);
   }
 
   async search(query) {
@@ -502,10 +512,14 @@ module.exports = class InstallPanel {
   }
 
   getPackageCardView(pack) {
-    return new PackageCard(pack, this.settingsView, this.packageManager, {
+    const card = new PackageCard(pack, this.settingsView, this.packageManager, {
       back: "Install",
-      onPackUpdated: (updatedPack) => this.rememberSelectedPack(updatedPack),
+      onPackUpdated: (updatedPack) => {
+        if (!card.destroyed && !card.element.closest("[inert]"))
+          this.rememberSelectedPack(updatedPack);
+      },
     });
+    return card;
   }
 
   rememberSelectedPack(updatedPack) {
@@ -520,10 +534,13 @@ module.exports = class InstallPanel {
 
   abandonCatalogLoad() {
     const load = this.catalogLoad;
+    if (!load) return;
     this.catalogLoad = null;
-    load?.cancelRender();
-    load?.publicationController.abort();
-    load?.controller.abort();
+    clearTimeout(load.loadingTimer);
+    load.cancelRender();
+    this.refs.catalogProgress.textContent = load.previousProgress;
+    load.publicationController.abort();
+    load.controller.abort();
   }
 
   async loadCatalog({ refresh = false, cacheOnly = false } = {}) {
@@ -535,19 +552,17 @@ module.exports = class InstallPanel {
     if (!cacheOnly) this.catalogFetched = true;
     this.catalogIndexing = !cacheOnly;
     const sources = this.getCatalogSources();
-    this.refs.fetchButton.classList.toggle("is-checking", refresh);
-    this.refs.cancelFetchButton.style.display = refresh ? "" : "none";
+    this.refs.fetchButton.classList.remove("is-checking");
+    this.refs.cancelFetchButton.style.display = "none";
     this.refs.cancelFetchButton.disabled = false;
     this.dismissCatalogFetchNotifications();
-    if (refresh) {
-      // Erase the current catalog list and its per-repository error tooltip; the
-      // list is rebuilt incrementally as records arrive.
-      this.catalogPackages = [];
-      this.updateCatalogProgressTooltip([]);
-      this.refs.catalogProgress.textContent = "Fetching…";
-    }
-
-    const progressive = new Map(this.catalogPackages.map((pack) => [packageOrigin(pack), pack]));
+    if (!current()) return { packages: this.catalogPackages };
+    // Keep the published page intact until the first batch is ready. A refresh
+    // starts from an empty collection so deleted records cannot leak back in.
+    const previousPackages = this.catalogPackages;
+    const progressive = new Map(
+      refresh ? [] : previousPackages.map((pack) => [packageOrigin(pack), pack]),
+    );
     let renderTimer = null;
     let pendingRecords = 0;
     const cancelRender = () => {
@@ -558,8 +573,25 @@ module.exports = class InstallPanel {
     };
     const controller = new AbortController();
     const publicationController = new AbortController();
-    const load = { controller, publicationController, cancelRender, refresh };
+    const load = {
+      controller,
+      publicationController,
+      cancelRender,
+      refresh,
+      previousProgress: this.refs.catalogProgress.textContent,
+      progress: "Fetching…",
+    };
     this.catalogLoad = load;
+    if (!cacheOnly) {
+      load.loadingTimer = setTimeout(() => {
+        load.loadingTimer = null;
+        this.refs.fetchButton.classList.toggle("is-checking", refresh);
+        this.refs.cancelFetchButton.style.display = refresh ? "" : "none";
+        this.refs.catalogProgress.textContent = load.progress;
+        if (load.incompleteSearch === this.searchGeneration && load.incompleteSearch != null)
+          this.refs.searchMessage.style.display = "";
+      }, loadingDelay);
+    }
     const flushRender = () => {
       cancelRender();
       pendingRecords = 0;
@@ -568,7 +600,7 @@ module.exports = class InstallPanel {
       this.renderCatalogPackages();
     };
     const scheduleRender = () => {
-      // Redraw once every ~10 hydrated packages, with a short time-based fallback
+      // Redraw once every 50 hydrated packages, with a time-based fallback
       // so the trailing few still appear promptly.
       if (++pendingRecords >= 50) {
         flushRender();
@@ -578,8 +610,6 @@ module.exports = class InstallPanel {
     };
 
     try {
-      if (refresh) this.renderCatalogPackages();
-      if (!current()) return { packages: this.catalogPackages };
       const result = await this.catalogClient.loadAll(sources, {
         refresh,
         cacheOnly,
@@ -587,11 +617,12 @@ module.exports = class InstallPanel {
         publicationSignal: publicationController.signal,
         canPublish: current,
         onProgress: ({ processed, total, errors }) => {
-          if (!current()) return;
-          this.refs.catalogProgress.textContent = `${processed} / ${total} processed · ${errors} error(s)`;
+          if (!current() || this.catalogLoad !== load) return;
+          load.progress = `${processed} / ${total} processed · ${errors} error(s)`;
+          if (load.loadingTimer == null) this.refs.catalogProgress.textContent = load.progress;
         },
         onRecord: (pack) => {
-          if (!current()) return;
+          if (!current() || this.catalogLoad !== load) return;
           progressive.set(packageOrigin(pack), pack);
           scheduleRender();
         },
@@ -641,6 +672,9 @@ module.exports = class InstallPanel {
           this.catalogPackages = [];
           this.refs.catalogProgress.textContent = "";
           this.updateCatalogProgressTooltip([]);
+        } else {
+          this.catalogPackages = previousPackages;
+          this.refs.catalogProgress.textContent = load.previousProgress;
         }
         this.renderCatalogPackages();
       }
@@ -651,10 +685,12 @@ module.exports = class InstallPanel {
       }
       return { schemaVersion: 2, packages: this.catalogPackages };
     } finally {
+      clearTimeout(load.loadingTimer);
       cancelRender();
       if (this.catalogLoad === load) this.catalogLoad = null;
       if (current()) {
         this.catalogIndexing = false;
+        this.refs.browseContainer.inert = false;
         this.refs.fetchButton.classList.remove("is-checking");
         this.refs.cancelFetchButton.style.display = "none";
         this.refs.cancelFetchButton.disabled = false;
@@ -697,6 +733,12 @@ module.exports = class InstallPanel {
     this.cardRenderOwners ??= new WeakMap();
     const owner = {};
     this.cardRenderOwners.set(cards, owner);
+    if (
+      cards.length === packs.length &&
+      container.childElementCount === packs.length &&
+      cards.every((card, index) => card.pack === packs[index])
+    )
+      return Promise.resolve();
     const searchGeneration = this.searchGeneration;
     const catalogGeneration = this.catalogGeneration;
     const current = () =>
@@ -749,6 +791,8 @@ module.exports = class InstallPanel {
 
   renderBrowseList() {
     if (this.destroyed) return Promise.resolve();
+    this.refs.browseContainer.inert = false;
+    this.refs.pagination.inert = false;
     const origins = new Set();
     const packages = this.catalogPackages
       .filter((pack) => this.matchesFilter(pack))
@@ -876,6 +920,7 @@ module.exports = class InstallPanel {
 
   renderSearchList(packages) {
     if (this.destroyed) return Promise.resolve();
+    this.setSearchPending(false);
     this.updatePagination(packages.length);
     const start = (this.page - 1) * this.pageSize;
     return this.renderCardList(
@@ -887,10 +932,18 @@ module.exports = class InstallPanel {
 
   renderIncompleteSearch(query) {
     this.searchPackages = this.scoreCatalog(query);
-    this.renderSearchList(this.searchPackages);
+    if (this.searchPackages.length || !this.catalogPackageCards.length)
+      this.renderSearchList(this.searchPackages);
+    else this.setSearchPending(true);
     this.refs.searchMessage.textContent =
       "Catalog indexing is still in progress; these search results are incomplete.";
-    this.refs.searchMessage.style.display = "";
+    if (this.catalogLoad) this.catalogLoad.incompleteSearch = this.searchGeneration;
+    this.refs.searchMessage.style.display = this.catalogLoad?.loadingTimer == null ? "" : "none";
+  }
+
+  setSearchPending(pending) {
+    this.refs.resultsContainer.inert = pending;
+    this.refs.pagination.inert = pending;
   }
 
   renderCatalogPackages() {
@@ -912,13 +965,9 @@ module.exports = class InstallPanel {
   async searchCatalog(query) {
     if (this.destroyed) return [];
     const generation = (this.searchGeneration = (this.searchGeneration || 0) + 1);
-    const gitCard = this.currentGitPackageCard;
-    this.currentGitPackageCard = null;
-    gitCard?.destroy();
+    this.retireGitPackageCard();
     if (this.destroyed || generation !== this.searchGeneration) return [];
-    this.clearPackageCards(this.catalogPackageCards);
-    if (this.destroyed || generation !== this.searchGeneration) return [];
-    this.refs.resultsContainer.innerHTML = "";
+    this.setSearchPending(true);
     this.refs.searchMessage.style.display = "none";
 
     if (this.catalogIndexing) this.renderIncompleteSearch(query);

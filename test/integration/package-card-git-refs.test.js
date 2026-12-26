@@ -5,6 +5,100 @@ const { usePackageCards, mockPackageStatus, isDisplayed } = require("./helpers/p
 
 describe("PackageCard", () => {
   const fixture = usePackageCards();
+  describe("version requests", () => {
+    const tick = require("../../spec/helpers/test-timers")();
+    function catalogPack() {
+      return {
+        name: "versions",
+        repository: "owner/versions",
+        originKey: "github.com/owner/versions",
+        installSource: "owner/versions",
+        status: "ready",
+        engines: { lumine: "*" },
+        selectedRef: { type: "tag", value: "v1" },
+        refs: { tags: [{ name: "v1" }, { name: "v2" }, { name: "v3" }] },
+      };
+    }
+
+    it("delays the spinner and prevents an old ref index from replacing the selection", async (t) => {
+      mockPackageStatus(t, { installed: false, disabled: false });
+      const pack = {
+        ...catalogPack(),
+        refs: undefined,
+        apmInstallSource: { type: "git", sha: "a".repeat(40) },
+      };
+      const card = fixture.create(pack);
+      const client = fixture.manager.getCatalogClient();
+      const delayed = Promise.withResolvers();
+      t.mock.method(client, "loadRefs", () => delayed.promise);
+      const selection = { ...catalogPack(), selectedRef: { type: "tag", value: "v2" } };
+      t.mock.method(client, "selectRef", async () => selection);
+      const list = card.loadVersionRefs();
+      assert.equal(card.loadVersionRefs(), list);
+      const spinner = card.refs.versionSpinner;
+      tick(199);
+      assert.ok(spinner.classList.contains("hidden"));
+      tick(1);
+      assert.ok(!spinner.classList.contains("hidden"));
+      await card.selectRef(selection.selectedRef);
+      delayed.resolve(catalogPack());
+      await list;
+      tick(200);
+      assert.ok(spinner.classList.contains("hidden"));
+      assert.equal(card.pack, selection);
+    });
+
+    it("only publishes and caches the most recent version selection", async (t) => {
+      mockPackageStatus(t, { installed: false, disabled: false });
+      const pack = catalogPack();
+      const onPackUpdated = t.mock.fn();
+      const card = fixture.create(pack, { onPackUpdated });
+      const install = t.mock.method(fixture.manager, "install", () => {});
+      const client = fixture.manager.getCatalogClient();
+      const older = Promise.withResolvers();
+      const newer = Promise.withResolvers();
+      t.mock.method(client, "readPackageExpectation", async () => null);
+      t.mock.method(client, "readCatalogCache", async () => ({}));
+      t.mock.method(client, "hydrate", ({ installSource }) =>
+        installSource.endsWith("v2") ? older.promise : newer.promise,
+      );
+      const cache = t.mock.method(client, "updateCachedPackage", async () => {});
+      const second = { ...pack, selectedRef: { type: "tag", value: "v2" } };
+      const third = { ...pack, selectedRef: { type: "tag", value: "v3" } };
+      const firstRequest = card.selectRef(second.selectedRef);
+      const latest = card.selectRef(third.selectedRef);
+      card.refs.installButton.click();
+      assert.equal(install.mock.callCount(), 0);
+      assert.equal(card.pack, pack);
+      newer.resolve(third);
+      await latest;
+      older.resolve(second);
+      await firstRequest;
+      tick(200);
+      assert.equal(card.element.inert, false);
+      assert.equal(card.pack, third);
+      assert.equal(card.refs.versionValue.value, "tag:v3");
+      assert.deepEqual(globalThis.callArgs(onPackUpdated), [[third]]);
+      assert.equal(cache.mock.callCount(), 1);
+      assert.equal(cache.mock.calls[0].arguments[0], third);
+    });
+
+    it("ignores validation failure after a card is retired", async (t) => {
+      mockPackageStatus(t, { installed: false, disabled: false });
+      const onPackUpdated = t.mock.fn();
+      const pack = catalogPack();
+      const card = fixture.create(pack, { onPackUpdated });
+      const delayed = Promise.withResolvers();
+      t.mock.method(fixture.manager.getCatalogClient(), "selectRef", () => delayed.promise);
+      const selected = card.selectRef({ type: "tag", value: "v2" });
+      await card.destroy();
+      tick(200);
+      delayed.reject(new Error("offline"));
+      await selected;
+      assert.equal(card.pack, pack);
+      assert.equal(onPackUpdated.mock.callCount(), 0);
+    });
+  });
   describe("Git ref selection", () => {
     it("lists every cached tag and the default branch as version choices", (t) => {
       mockPackageStatus(t, { installed: false, disabled: false });

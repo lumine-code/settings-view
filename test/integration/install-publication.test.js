@@ -44,6 +44,92 @@ describe("Install Panel publication ownership", () => {
     await lumine.packages.deactivatePackage("settings-view");
   });
   const source = (name) => ({ name, installSource: `audit/${name}`, repository: `audit/${name}` });
+  describe("catalog transitions", () => {
+    const tick = require("../../spec/helpers/test-timers")();
+    it("keeps the published page during refresh and skips progress for immediate results", async () => {
+      panel.catalogPackages = [source("first")];
+      await panel.renderBrowseList();
+      const [old] = panel.browsePackageCards;
+      const { browseContainer, cancelFetchButton, catalogProgress } = panel.refs;
+      const next = source("second");
+      client.loadAll.mock.mockImplementation(async (_sources, { onProgress }) => {
+        onProgress({ processed: 1, total: 1, errors: 0 });
+        return { packages: [next] };
+      });
+      const refresh = panel.loadCatalog({ refresh: true });
+      assert.equal(browseContainer.contains(old.element), true);
+      assert.equal(cancelFetchButton.style.display, "none");
+      assert.equal(catalogProgress.textContent, "");
+      await refresh;
+      tick(200);
+      assert.equal(cancelFetchButton.style.display, "none");
+      assert.equal(old.destroyed, true);
+      assert.equal(panel.browsePackageCards[0].pack, next);
+      assert.match(catalogProgress.textContent, /1 package/);
+    });
+
+    it("keeps cards and restores progress when a delayed refresh fails", async (t) => {
+      const notify = t.mock.method(lumine.notifications, "addError", () => ({ dismiss() {} }));
+      panel.catalogPackages = [source("cached")];
+      await panel.renderBrowseList();
+      const [card] = panel.browsePackageCards;
+      const { browseContainer, cancelFetchButton, catalogProgress } = panel.refs;
+      catalogProgress.textContent = "last fetch";
+      const deferred = Promise.withResolvers();
+      client.loadAll.mock.mockImplementation(() => deferred.promise);
+      const refresh = panel.loadCatalog({ refresh: true });
+      tick(199);
+      assert.equal(catalogProgress.textContent, "last fetch");
+      tick(1);
+      assert.equal(catalogProgress.textContent, "Fetching…");
+      assert.equal(cancelFetchButton.style.display, "");
+      assert.equal(browseContainer.contains(card.element), true);
+      deferred.reject(new Error("offline"));
+      await refresh;
+      assert.equal(notify.mock.callCount(), 1);
+      assert.equal(catalogProgress.textContent, "last fetch");
+      assert.equal(cancelFetchButton.style.display, "none");
+      assert.equal(panel.browsePackageCards[0], card);
+    });
+
+    it("retains old rows without their actions until the current search resolves", async () => {
+      panel.catalogPackages = [source("first"), source("second")];
+      await panel.searchCatalog("first");
+      const [old] = panel.catalogPackageCards;
+      const { resultsContainer } = panel.refs;
+      const pending = Promise.withResolvers();
+      panel.catalogPromise = pending.promise;
+      const search = panel.searchCatalog("second");
+      assert.equal(resultsContainer.contains(old.element), true);
+      assert.equal(resultsContainer.inert, true);
+      old.onPackUpdated({ ...old.pack, version: "stale" });
+      assert.equal(panel.catalogPackages[0].version, undefined);
+      pending.resolve();
+      await search;
+      assert.equal(resultsContainer.inert, false);
+      assert.equal(old.destroyed, true);
+      assert.equal(panel.catalogPackageCards[0].pack.name, "second");
+    });
+
+    it("restores the complete page when a refresh fails after a partial batch", async (t) => {
+      t.mock.method(lumine.notifications, "addError", () => ({ dismiss() {} }));
+      const cached = source("cached");
+      panel.catalogPackages = [cached];
+      await panel.renderBrowseList();
+      const deferred = Promise.withResolvers();
+      client.loadAll.mock.mockImplementation((_sources, { onRecord }) => {
+        onRecord(source("partial"));
+        return deferred.promise;
+      });
+      const refresh = panel.loadCatalog({ refresh: true });
+      tick(5000);
+      assert.equal(panel.browsePackageCards[0].pack.name, "partial");
+      deferred.reject(new Error("offline"));
+      await refresh;
+      assert.equal(panel.browsePackageCards[0].pack, cached);
+      assert.equal(panel.catalogPackages.length, 1);
+    });
+  });
   it("keeps the newer actual manual source card when an older hydration finishes", async () => {
     panel.showGitInstallPackageCard(source("first"));
     panel.showGitInstallPackageCard(source("second"));
@@ -111,18 +197,29 @@ describe("Install Panel publication ownership", () => {
     completion.resolve({ packages: [], errors: [] });
     await loading;
   });
-  it("keeps the manual source surface during progressive catalog hydration", async () => {
+  it("keeps the manual source surface during progressive catalog hydration", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.after(() => t.mock.timers.reset());
     const completion = deferred();
     let callbacks;
     client.loadAll.mock.mockImplementation((_sources, options) => {
       callbacks = options;
       return completion.promise;
     });
+    panel.catalogPackages = [source("previous")];
+    await panel.searchCatalog("previous");
+    const [previous] = panel.catalogPackageCards;
     const loading = panel.loadCatalog();
     panel.refs.searchEditor.setText("audit/manual");
     panel.showGitInstallPackageCard(source("manual"));
     const card = panel.currentGitPackageCard;
     for (let index = 0; index < 50; index++) callbacks.onRecord(source(`audit-${index}`));
+    t.mock.timers.tick(199);
+    assert.equal(panel.refs.resultsContainer.contains(previous.element), true);
+    assert.equal(panel.refs.resultsContainer.inert, true);
+    t.mock.timers.tick(1);
+    assert.equal(previous.destroyed, true);
+    assert.equal(panel.refs.resultsContainer.inert, false);
     assert.equal(panel.currentGitPackageCard, card);
     assert.equal(panel.refs.resultsContainer.contains(card.element), true);
     completion.resolve({ packages: [], errors: [] });

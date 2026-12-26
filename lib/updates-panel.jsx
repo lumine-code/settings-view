@@ -3,6 +3,8 @@ const { CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
 const PackageCard = require("./package-card");
+const notifyPackageError = require("./notify-error");
+const { loadingDelay } = require("./utils");
 
 // Lists the installed Git packages that have a newer version available (from
 // their install receipts, not the catalog). This is its own panel rather than a
@@ -17,9 +19,7 @@ module.exports = class UpdatesPanel {
 
     this.subscriptions = new CompositeDisposable();
     this.subscriptions.add(
-      this.packageManager.onDidChangeAvailableUpdates((packs) => {
-        if (!this.loading) this.displayUpdates(packs);
-      }),
+      this.packageManager.onDidChangeAvailableUpdates((packs) => this.displayUpdates(packs)),
     );
 
     this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
@@ -34,9 +34,7 @@ module.exports = class UpdatesPanel {
           <div className="section-container">
             <div className="section-heading icon icon-cloud-download">
               Available Updates
-              <span ref="updateCount" className="section-heading-count badge badge-flexible">
-                …
-              </span>
+              <span ref="updateCount" className="section-heading-count badge badge-flexible" />
               <button
                 type="button"
                 className="icon-sync section-heading-refresh native-key-bindings"
@@ -46,7 +44,12 @@ module.exports = class UpdatesPanel {
               />
             </div>
             <div ref="updatesContainer" className="container package-container" />
-            <div ref="statusMessage" className="alert alert-info icon icon-hourglass">
+            <div ref="statusMessage" className="alert alert-info" style={{ display: "none" }} />
+            <div
+              ref="loadingMessage"
+              className="alert alert-info icon icon-hourglass"
+              style={{ display: "none" }}
+            >
               Checking installed packages for updates…
             </div>
           </div>
@@ -57,38 +60,59 @@ module.exports = class UpdatesPanel {
 
   async loadUpdates() {
     if (this.destroyed || this.loading) return;
-    this.loading = true;
-    this.clearCards();
-    this.refs.updateCount.textContent = "…";
-    this.refs.statusMessage.textContent = "Checking installed packages for updates…";
-    this.refs.statusMessage.style.display = "";
+    this.refs.updatesContainer.inert = true;
+    const request = (this.loading = setTimeout(() => {
+      this.refs.statusMessage.style.display = "none";
+      this.refs.loadingMessage.style.display = "";
+    }, loadingDelay));
 
     try {
       const packs = await this.packageManager.getGitPackageUpdates();
-      this.displayUpdates(packs);
-    } finally {
-      this.loading = false;
+      // The manager usually publishes through the subscription first.
+      if (this.loading === request) this.displayUpdates(packs);
+    } catch (error) {
+      if (this.loading !== request) return;
+      this.stopLoading();
+      notifyPackageError(this.packageManager, error, "Failed to check for package updates.");
     }
+  }
+
+  stopLoading() {
+    clearTimeout(this.loading);
+    this.loading = null;
+    this.refs.loadingMessage.style.display = "none";
+    this.refs.statusMessage.style.display = this.refs.statusMessage.textContent ? "" : "none";
+    this.refs.updatesContainer.inert = false;
   }
 
   displayUpdates(packs) {
     if (this.destroyed) return;
-    this.clearCards();
-    for (const pack of packs) {
-      const card = new PackageCard(pack, this.settingsView, this.packageManager, {
-        back: "Update",
-      });
-      this.packageCards.push(card);
-      const row = document.createElement("div");
-      row.classList.add("row");
-      row.appendChild(card.element);
-      this.refs.updatesContainer.appendChild(row);
+    const previous = this.packageCards;
+    const cards = [];
+    const fragment = document.createDocumentFragment();
+    try {
+      for (const pack of packs) {
+        const card = new PackageCard(pack, this.settingsView, this.packageManager, {
+          back: "Update",
+        });
+        cards.push(card);
+        if (this.destroyed || previous !== this.packageCards) return;
+        const row = document.createElement("div");
+        row.classList.add("row");
+        row.appendChild(card.element);
+        fragment.appendChild(row);
+      }
+      this.refs.updatesContainer.replaceChildren(fragment);
+      this.packageCards = cards;
+    } finally {
+      if (this.packageCards !== cards) for (const card of cards) card.destroy();
     }
     this.refs.updateCount.textContent = String(packs.length);
     this.refs.statusMessage.textContent = packs.length
       ? ""
       : "All installed packages are up to date.";
-    this.refs.statusMessage.style.display = packs.length ? "none" : "";
+    this.stopLoading();
+    for (const card of previous) card.destroy();
   }
 
   clearCards() {
@@ -109,6 +133,7 @@ module.exports = class UpdatesPanel {
   destroy() {
     if (this.destroyed) return this.destruction;
     this.destroyed = true;
+    this.stopLoading();
     this.subscriptions.dispose();
     this.clearCards();
     return (this.destruction = etch.destroy(this));

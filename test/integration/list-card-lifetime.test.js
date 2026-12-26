@@ -31,6 +31,26 @@ describe("Settings package list card ownership", () => {
     await lumine.packages.deactivatePackage("settings-view");
   });
   for (const moduleName of ["installed-packages-panel", "themes-panel"]) {
+    it(`only shows ${moduleName} placeholders for a slow initial load`, async () => {
+      const deferred = Promise.withResolvers();
+      manager.getInstalled.mock.mockImplementationOnce(() => deferred.promise);
+      const Panel = require(require("node:path").join(root, moduleName));
+      const panel = new Panel(settings, manager);
+      panels.push(panel);
+      const { installedLoadingArea } = panel.refs;
+      tick(199);
+      assert.equal(installedLoadingArea.style.display, "none");
+      tick(1);
+      assert.equal(installedLoadingArea.style.display, "");
+      await panel.loadPackages();
+      assert.equal(panel.element.querySelector(".loading-area"), null);
+      const current = panel.packages;
+      deferred.resolve({ dev: [], core: [], user: [], git: [] });
+      await Promise.resolve();
+      tick(200);
+      assert.equal(panel.packages, current);
+      assert.equal(panel.element.querySelector(".loading-area"), null);
+    });
     it(`retires its actual ${moduleName} cards and copied list observers`, async (t) => {
       const Panel = require(require("node:path").join(root, moduleName));
       const panel = new Panel(settings, manager);

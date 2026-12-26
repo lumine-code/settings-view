@@ -6,6 +6,7 @@ const PackageManager = require("../../lib/package-manager");
 const SettingsView = require("../../lib/settings-view");
 
 describe("UpdatesPanel", () => {
+  const tick = require("../../spec/helpers/test-timers")();
   let panel = null;
   let packageManager = null;
 
@@ -45,10 +46,58 @@ describe("UpdatesPanel", () => {
 
     panel = new UpdatesPanel(new SettingsView(), packageManager);
 
+    assert.equal(panel.refs.loadingMessage.style.display, "none");
     await panel.loadPromise;
+    tick(200);
+    assert.equal(panel.refs.loadingMessage.style.display, "none");
     assert.equal(panel.packageCards.length, 0);
     assert.equal(panel.refs.updateCount.textContent, "0");
     assert.ok(panel.refs.statusMessage.textContent.includes("up to date"));
+  });
+
+  it("keeps the previous rows until a slow refresh publishes a replacement", async (t) => {
+    const refresh = Promise.withResolvers();
+    const check = t.mock.method(packageManager, "getGitPackageUpdates", () => refresh.promise);
+    check.mock.mockImplementationOnce(async () => [{ name: "first", repository: "owner/first" }]);
+    panel = new UpdatesPanel(new SettingsView(), packageManager);
+    await panel.loadPromise;
+    const [previous] = panel.packageCards;
+    const { updatesContainer, loadingMessage, updateCount } = panel.refs;
+    const loading = panel.loadUpdates();
+    tick(199);
+    assert.equal(loadingMessage.style.display, "none");
+    tick(1);
+    assert.equal(loadingMessage.style.display, "");
+    assert.equal(updatesContainer.contains(previous.element), true);
+    assert.equal(updatesContainer.inert, true);
+    assert.equal(updateCount.textContent, "1");
+    packageManager.replaceAvailableUpdates([{ name: "current", repository: "owner/current" }]);
+    assert.equal(previous.destroyed, true);
+    assert.equal(loadingMessage.style.display, "none");
+    assert.equal(updatesContainer.inert, false);
+    const [current] = panel.packageCards;
+    refresh.resolve([]);
+    await loading;
+    assert.equal(panel.packageCards[0], current);
+    assert.equal(current.pack.name, "current");
+  });
+
+  it("restores actions and reports a failed update check without clearing the last results", async (t) => {
+    const notify = t.mock.method(lumine.notifications, "addError", () => {});
+    const refresh = Promise.withResolvers();
+    const check = t.mock.method(packageManager, "getGitPackageUpdates", () => refresh.promise);
+    check.mock.mockImplementationOnce(async () => [{ name: "first", repository: "owner/first" }]);
+    panel = new UpdatesPanel(new SettingsView(), packageManager);
+    await panel.loadPromise;
+    const [previous] = panel.packageCards;
+    const loading = panel.loadUpdates();
+    tick(200);
+    refresh.reject(new Error("offline"));
+    await loading;
+    assert.equal(notify.mock.callCount(), 1);
+    assert.equal(panel.packageCards[0], previous);
+    assert.equal(panel.refs.updatesContainer.inert, false);
+    assert.equal(panel.refs.loadingMessage.style.display, "none");
   });
 
   it("observes the shared update state after its initial direct check", async (t) => {

@@ -9,6 +9,7 @@ const path = require("path");
 const semver = require("semver");
 
 const {
+  loadingDelay,
   openExternal,
   ownerFromRepository,
   repoUrlFromRepository,
@@ -453,26 +454,38 @@ module.exports = class PackageCard {
   // Lists the origin's tags and default branch before the picker opens. Deduped
   // so concurrent opens share one fetch.
   loadVersionRefs() {
-    if (this.pack.refs) return Promise.resolve();
-    if (this.refsLoadingPromise) return this.refsLoadingPromise;
-    this.setVersionLoading(true);
-    this.refsLoadingPromise = (async () => {
+    if (this.destroyed || this.pack.refs) return Promise.resolve();
+    if (this.versionRequest) return this.versionRequest.promise ?? Promise.resolve();
+    const request = this.beginVersionRequest();
+    request.promise = (async () => {
       try {
-        this.pack = await this.packageManager.getCatalogClient().loadRefs(this.pack);
+        const pack = await this.packageManager.getCatalogClient().loadRefs(this.pack);
+        if (request !== this.versionRequest) return;
+        this.pack = pack;
         this.refreshVersionOptions();
       } catch {
         // Leave the version as-is if the refs cannot be listed.
       } finally {
-        this.setVersionLoading(false);
-        this.refsLoadingPromise = null;
+        if (request === this.versionRequest) this.endVersionRequest();
       }
     })();
-    return this.refsLoadingPromise;
+    return request.promise;
   }
 
-  setVersionLoading(loading) {
-    const spinner = this.refs.versionSpinner;
-    if (spinner) spinner.classList.toggle("hidden", !loading);
+  beginVersionRequest() {
+    this.endVersionRequest();
+    this.versionRequest = {
+      timer: setTimeout(() => this.refs.versionSpinner?.classList.remove("hidden"), loadingDelay),
+    };
+    return this.versionRequest;
+  }
+
+  endVersionRequest() {
+    if (!this.versionRequest) return;
+    clearTimeout(this.versionRequest.timer);
+    this.versionRequest = null;
+    this.refs.versionSpinner?.classList.add("hidden");
+    this.element.inert = false;
   }
 
   refreshVersionOptions() {
@@ -482,6 +495,7 @@ module.exports = class PackageCard {
   }
 
   async didChangeRef({ value: raw }) {
+    if (this.destroyed) return;
     const separator = raw.indexOf(":");
     if (separator === -1) return;
     const type = raw.slice(0, separator);
@@ -499,6 +513,7 @@ module.exports = class PackageCard {
   // primary action into "Update to X" targeting that exact commit. Choosing the
   // installed ref again clears the pending update.
   applyInstalledVersionSelection(selector) {
+    this.endVersionRequest();
     const refs = this.pack.refs || {};
     let sha = null;
     if (selector.type === "tag") {
@@ -553,8 +568,8 @@ module.exports = class PackageCard {
   // failure leaves the current description in place, and a newer selection
   // supersedes an in-flight fetch.
   async previewSelectedManifest(sha, selector) {
-    if (!sha || !/^[0-9a-f]{40}$/i.test(sha)) return;
     const requestId = (this.manifestPreviewId = (this.manifestPreviewId || 0) + 1);
+    if (!sha || !/^[0-9a-f]{40}$/i.test(sha)) return;
     try {
       const metadata = await this.packageManager.inspectPackageUpdate(this.pack, sha, selector);
       if (this.destroyed || requestId !== this.manifestPreviewId || !metadata) return;
@@ -565,17 +580,33 @@ module.exports = class PackageCard {
   }
 
   async selectRef(selector) {
-    this.pack = { ...this.pack, status: "validating", error: null };
-    await etch.update(this);
+    if (this.destroyed) return;
+    const request = this.beginVersionRequest();
+    const current = () => this.versionRequest === request;
+    const canPublish = () => current() && !this.element.parentElement?.closest("[inert]");
+    // Keep the last complete manifest visible, but do not let an install use
+    // its source while a different version is being validated.
+    this.element.inert = true;
+    let pack;
     try {
-      this.pack = await this.packageManager.getCatalogClient().selectRef(this.pack, selector);
+      pack = await this.packageManager
+        .getCatalogClient()
+        .selectRef(this.pack, selector, canPublish);
     } catch (error) {
-      this.pack = { ...this.pack, status: "error", error: error.message };
+      pack = { ...this.pack, status: "error", error: error.message };
     }
-    this.name = this.pack.name;
-    if (this.onPackUpdated) this.onPackUpdated(this.pack);
-    await etch.update(this);
-    this.updateInterfaceState();
+    try {
+      if (!canPublish()) return;
+      this.pack = pack;
+      this.name = pack.name;
+      await etch.update(this);
+      if (!canPublish()) return;
+      this.refreshBadges();
+      this.updateInterfaceState();
+    } finally {
+      if (current()) this.endVersionRequest();
+    }
+    this.onPackUpdated?.(pack);
   }
 
   locateCompatiblePackageVersion(callback) {
@@ -830,6 +861,7 @@ module.exports = class PackageCard {
 
   destroy() {
     this.destroyed = true;
+    this.endVersionRequest();
     if (this.installNoteTooltip) {
       this.installNoteTooltip.dispose();
       this.installNoteTooltip = null;
@@ -1574,7 +1606,7 @@ module.exports = class PackageCard {
   install() {
     // Install is blocked (name conflict or no compatible version); the button
     // is shown disabled with a hover note explaining why.
-    if (this.installBlocked) {
+    if (this.destroyed || this.installBlocked || this.element.closest("[inert]")) {
       return;
     }
     this.packageManager.install(
@@ -1607,7 +1639,7 @@ module.exports = class PackageCard {
   // `name:` keybindings.
   replace() {
     const button = this.refs.replaceButton;
-    if (button.disabled) return;
+    if (this.destroyed || button.disabled || this.element.closest("[inert]")) return;
     button.disabled = true;
     button.classList.add("is-installing");
     this.packageManager.replace(

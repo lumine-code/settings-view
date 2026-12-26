@@ -105,6 +105,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
   destroy() {
     if (this.destroyed) return this.destruction;
     this.destroyed = true;
+    this.stopLoading();
     clearTimeout(this.loadPackagesTimeout);
     this.loadPackagesTimeout = null;
     this.packageLoadRequestGeneration = (this.packageLoadRequestGeneration || 0) + 1;
@@ -230,6 +231,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
 
   loadPackages() {
     if (this.destroyed) return;
+    this.startLoading();
     const requestGeneration = (this.packageLoadRequestGeneration || 0) + 1;
     this.packageLoadRequestGeneration = requestGeneration;
     const isCurrent = () =>
@@ -251,10 +253,8 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
       .then((packages) => {
         if (!isCurrent()) return;
         this.packages = this.sortPackages(this.filterPackages(packages));
+        this.stopLoading();
 
-        this.refs.installedLoadingArea.remove();
-        this.refs.coreLoadingArea.remove();
-        this.refs.devLoadingArea.remove();
         this.items.installed.setItems(this.packages.installed);
         this.items.core.setItems(this.packages.core);
         this.items.dev.setItems(this.packages.dev);
@@ -263,7 +263,10 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
 
         this.matchPackages();
       })
-      .catch(reportError);
+      .catch((error) => {
+        if (isCurrent()) this.stopLoading();
+        reportError(error);
+      });
   }
 
   displayPackageUpdates(updates) {

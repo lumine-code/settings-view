@@ -299,32 +299,31 @@ describe("InstallPanel", function () {
     );
   });
 
-  it("erases the current catalog list when a fetch starts, then loads incrementally", async () => {
+  it("replaces the old catalog when the first fresh batch is ready, then loads incrementally", async () => {
     panel.catalogPackages = [
       { name: "old-package", repository: "owner/old", installSource: "owner/old" },
     ];
     panel.renderBrowseList();
     assert.equal(panel.refs.browseContainer.querySelectorAll(".package-card").length, 1);
 
-    let listAtFetchStart = null;
+    const [previous] = panel.browsePackageCards;
+    const completion = Promise.withResolvers();
+    let publish;
     catalogClient.loadAll.mock.mockImplementation((sources, opts) => {
-      // The old list is erased before any records arrive.
-      listAtFetchStart = panel.catalogPackages.slice();
-      opts.onRecord({ name: "new-1", repository: "owner/new-1", installSource: "owner/new-1" });
-      return Promise.resolve({
-        schemaVersion: 2,
-        packages: [
-          { name: "new-1", repository: "owner/new-1", installSource: "owner/new-1" },
-          { name: "new-2", repository: "owner/new-2", installSource: "owner/new-2" },
-        ],
-        errors: [],
-      });
+      publish = opts.onRecord;
+      return completion.promise;
     });
 
     panel.refs.fetchButton.click();
-
+    const first = { name: "new-1", repository: "owner/new-1", installSource: "owner/new-1" };
+    const second = { name: "new-2", repository: "owner/new-2", installSource: "owner/new-2" };
+    publish(first);
+    assert.equal(panel.refs.browseContainer.contains(previous.element), true);
+    for (let index = 1; index < 50; index++) publish(first);
+    assert.deepEqual(panel.catalogPackages, [first]);
+    assert.equal(previous.destroyed, true);
+    completion.resolve({ schemaVersion: 2, packages: [first, second], errors: [] });
     await panel.catalogPromise;
-    assert.deepEqual(listAtFetchStart, []);
     assert.deepEqual(
       panel.catalogPackages.map(({ name }) => name),
       ["new-1", "new-2"],

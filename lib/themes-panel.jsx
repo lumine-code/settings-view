@@ -108,6 +108,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
   destroy() {
     if (this.destroyed) return this.destruction;
     this.destroyed = true;
+    this.stopLoading();
     this.packageLoadGeneration = (this.packageLoadGeneration || 0) + 1;
     clearTimeout(this.loadPackagesTimeout);
     clearTimeout(this.themeConfigTimeout);
@@ -374,6 +375,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
 
   loadPackages() {
     if (this.destroyed) return;
+    this.startLoading();
     const generation = (this.packageLoadGeneration = (this.packageLoadGeneration || 0) + 1);
     this.packageViews = [];
     return this.packageManager
@@ -381,20 +383,16 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
       .then((packages) => {
         if (this.destroyed || generation !== this.packageLoadGeneration) return;
         this.packages = this.sortThemes(this.filterThemes(packages));
-
-        this.refs.devLoadingArea.remove();
+        this.stopLoading();
         this.items.dev.setItems(this.packages.dev);
-
-        this.refs.coreLoadingArea.remove();
         this.items.core.setItems(this.packages.core);
-
-        this.refs.installedLoadingArea.remove();
         this.items.installed.setItems(this.packages.installed);
 
         this.matchPackages();
       })
       .catch((error) => {
         if (this.destroyed || generation !== this.packageLoadGeneration) return;
+        this.stopLoading();
         notifyPackageError(this.packageManager, error, "Failed to load the installed themes.");
       });
   }

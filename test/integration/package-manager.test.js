@@ -1604,6 +1604,25 @@ describe("PackageManager", function () {
   });
 
   describe("::getGitPackageUpdates()", function () {
+    it("keeps the more recent check when Git responds out of order", async (t) => {
+      const first = Promise.withResolvers();
+      const current = "c".repeat(40);
+      const pack = {
+        name: "sample",
+        repository: "owner/sample",
+        apmInstallSource: { type: "git", source: "owner/sample", sha: "a".repeat(40) },
+      };
+      t.mock.method(packageManager, "getLocalPackages", () => ({ git: [pack] }));
+      const run = t.mock.method(packageManager, "runProcess", async () => ({ stdout: current }));
+      run.mock.mockImplementationOnce(() => first.promise);
+      t.mock.method(packageManager, "inspectPackageUpdate", async () => ({ name: pack.name }));
+      const older = packageManager.getGitPackageUpdates();
+      const newer = await packageManager.getGitPackageUpdates();
+      first.resolve({ stdout: "b".repeat(40) });
+      assert.equal(newer[0].latestSha, current);
+      assert.deepEqual(await older, newer);
+      assert.deepEqual(packageManager.getAvailableUpdates(), newer);
+    });
     it("finds a newer tag for packages installed with the default selector", async (testContext) => {
       const getLocalPackagesResult2 = {
         git: [
