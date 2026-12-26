@@ -39,7 +39,7 @@ describe("Settings status service edge ownership", () => {
     connection.dispose();
     assert.equal(bars[0].element.querySelectorAll(".settings-icon").length, 1);
     const manager = main.createSettingsView({}).packageManager;
-    assert.ok(bars[0].element.querySelectorAll(".package-updates-status").length === 0);
+    assert.equal(bars[0].element.querySelectorAll(".package-updates-status").length, 0);
     manager.setAvailableUpdateMap(new Map([["lumine-code/example", { name: "example" }]]));
     assert.equal(bars[0].element.querySelectorAll(".package-updates-status").length, 1);
   });
@@ -70,7 +70,7 @@ describe("Settings status service edge ownership", () => {
     const newest = provide(bars[0]);
     newest.dispose();
     assert.equal(bars[1].element.querySelectorAll(".settings-icon").length, 1);
-    assert.ok(bars[0].element.querySelectorAll(".settings-icon").length === 0);
+    assert.equal(bars[0].element.querySelectorAll(".settings-icon").length, 0);
   });
   it("keeps the new Package generation when an old manual lease withdraws", async () => {
     const oldLease = main.consumeStatusBar(windowService(bars[0]));
@@ -88,7 +88,7 @@ describe("Settings status service edge ownership", () => {
       return tile;
     });
     provide(bars[0]);
-    assert.ok(bars[0].element.querySelectorAll(".settings-icon").length === 0);
+    assert.equal(bars[0].element.querySelectorAll(".settings-icon").length, 0);
     assert.equal(bars[1].element.querySelectorAll(".settings-icon").length, 1);
   });
   it("destroys the returned real tile if its allocation retires Settings", (t) => {
@@ -102,6 +102,6 @@ describe("Settings status service edge ownership", () => {
     });
     provide(bars[0]);
     assert.ok(tile.destroy.mock.callCount() > 0);
-    assert.ok(bars[0].element.querySelectorAll(".settings-icon").length === 0);
+    assert.equal(bars[0].element.querySelectorAll(".settings-icon").length, 0);
   });
 });

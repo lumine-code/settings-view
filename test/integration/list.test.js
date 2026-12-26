@@ -19,7 +19,7 @@ describe("List", () => {
     ];
     list.setItems(items);
     assert.equal(addHandler.mock.callCount(), 2);
-    assert.ok(removeHandler.mock.callCount() === 0);
+    assert.equal(removeHandler.mock.callCount(), 0);
 
     addHandler.mock.resetCalls();
     removeHandler.mock.resetCalls();

@@ -93,7 +93,7 @@ describe("SettingsPanel", () => {
     it("gracefully deals with a null settings object", () => {
       const sortedSettings = settingsPanel.sortSettings("foo", null);
       assert.notEqual(sortedSettings, null);
-      assert.ok(_.size(sortedSettings) === 0);
+      assert.equal(_.size(sortedSettings), 0);
     });
 
     it("presents enum options with their descriptions", () => {
@@ -346,7 +346,7 @@ describe("SettingsPanel", () => {
       assert.equal(zeroEditor.getModel().getText(), "");
       assert.equal(zeroEditor.getModel().getPlaceholderText(), "Default: 0");
 
-      assert.ok(settingsPanel.getDefault("foo.testZero") === 0);
+      assert.equal(settingsPanel.getDefault("foo.testZero"), 0);
       assert.equal(settingsPanel.isDefault("foo.testZero"), true);
 
       settingsPanel.set("foo.testZero", 15);

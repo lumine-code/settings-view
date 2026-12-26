@@ -62,10 +62,7 @@ describe("Settings input budgets", () => {
     assert.equal(control.editor.getBuffer().getTextSnapshot().equals(source), true);
     control.editor.setText(".source.py");
     control.commit();
-    assert.deepEqual(
-      committed.mock.calls.map((call) => call.arguments),
-      [[".source.py"]],
-    );
+    assert.deepEqual(globalThis.callArgs(committed), [[".source.py"]]);
   });
 
   it("retires a pending setting value and preserves an oversized draft on refresh and blur", (t) => {
@@ -99,7 +96,7 @@ describe("Settings input budgets", () => {
     guard(t, editor, 4096);
     editor.getBuffer().setText(giantSource());
     panel.matchSettings();
-    assert.ok(panel.searchResults.length === 0);
+    assert.equal(panel.searchResults.length, 0);
     assert.equal(panel.searchState, "unavailable");
     assert.ok(panel.refs.searchStatus.textContent.includes("unavailable"));
     editor.setText("font size");
@@ -122,10 +119,7 @@ describe("Settings input budgets", () => {
     assert.equal(panel.performSearchForQuery.mock.callCount(), 0);
     editor.setText("complete-query");
     panel.performSearch();
-    assert.deepEqual(
-      panel.performSearchForQuery.mock.calls.map((call) => call.arguments),
-      [["complete-query"]],
-    );
+    assert.deepEqual(globalThis.callArgs(panel.performSearchForQuery), [["complete-query"]]);
   });
   for (const moduleName of ["themes-panel", "installed-packages-panel"]) {
     it(`retires ${moduleName} cards and counts for an unavailable query`, (t) => {
@@ -146,10 +140,7 @@ describe("Settings input budgets", () => {
       assert.equal(panel.filterPackageListByText.mock.callCount(), 0);
       editor.setText("complete");
       panel.matchPackages();
-      assert.deepEqual(
-        panel.filterPackageListByText.mock.calls.map((call) => call.arguments),
-        [["complete"]],
-      );
+      assert.deepEqual(globalThis.callArgs(panel.filterPackageListByText), [["complete"]]);
     });
   }
 
@@ -163,9 +154,6 @@ describe("Settings input budgets", () => {
     guard(t, editor, 4096);
     editor.getBuffer().setText(giantSource());
     panel.filterKeyBindings();
-    assert.deepEqual(
-      panel.renderKeyBindings.mock.calls.map((call) => call.arguments),
-      [[[], ""]],
-    );
+    assert.deepEqual(globalThis.callArgs(panel.renderKeyBindings), [[[], ""]]);
   });
 });

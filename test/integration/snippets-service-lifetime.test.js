@@ -87,7 +87,7 @@ describe("Settings Snippets service ownership", () => {
     const pending = snippetService(t, "pending");
     provide(pending);
 
-    assert.ok(pending.listeners.size === 0);
+    assert.equal(pending.listeners.size, 0);
     assert.equal(pending.service.getUnparsedSnippets.mock.callCount(), 0);
     openDetail(t);
     assert.deepEqual(prefixes(), []);
@@ -98,7 +98,7 @@ describe("Settings Snippets service ownership", () => {
     await Promise.resolve();
 
     assert.deepEqual(prefixes(), ["pending"]);
-    assert.ok(pending.listeners.size === 0);
+    assert.equal(pending.listeners.size, 0);
   });
 
   it("tracks providers joining, replacing and withdrawing while the detail stays open", async (t) => {
@@ -116,7 +116,7 @@ describe("Settings Snippets service ownership", () => {
     const latest = provide(snippetService(t, "latest", true));
     await Promise.resolve();
     assert.deepEqual(prefixes(), ["latest"]);
-    assert.ok(pending.listeners.size === 0);
+    assert.equal(pending.listeners.size, 0);
     pending.finish();
     pendingRegistration.dispose();
     assert.equal(pending.service.getUnparsedSnippets.mock.callCount(), 0);
@@ -136,7 +136,7 @@ describe("Settings Snippets service ownership", () => {
     assert.equal(pending.listeners.size, 1);
 
     await settings.destroy();
-    assert.ok(pending.listeners.size === 0);
+    assert.equal(pending.listeners.size, 0);
     pending.finish();
     const next = snippetService(t, "next", true);
     provide(next);
@@ -165,7 +165,7 @@ describe("Settings Snippets service ownership", () => {
     pending.finish();
     await settings.destroy();
 
-    assert.ok(pending.listeners.size === 0);
+    assert.equal(pending.listeners.size, 0);
     assert.equal(pending.service.getUnparsedSnippets.mock.callCount(), 0);
   });
 
@@ -176,7 +176,7 @@ describe("Settings Snippets service ownership", () => {
     assert.equal(old.listeners.size, 1);
 
     await lumine.packages.deactivatePackage("settings-view");
-    assert.ok(old.listeners.size === 0);
+    assert.equal(old.listeners.size, 0);
     const current = snippetService(t, "current", true);
     provide(current);
     main = (await lumine.packages.activatePackage("settings-view")).mainModule;

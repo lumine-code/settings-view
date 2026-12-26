@@ -2,7 +2,6 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const tick = require("../../spec/helpers/test-timers")();
 
-const { isDeepStrictEqual } = require("node:util");
 const path = require("path");
 
 const fs = require("@lumine-code/fs-plus");
@@ -49,13 +48,15 @@ describe("InstalledPackagesPanel", function () {
       );
 
       assert.equal(fixture.panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.ok(
-        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length === 0,
+      assert.equal(
+        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
+        0,
       );
 
       assert.equal(fixture.panel.refs.devCount.textContent.trim(), "0/1");
-      assert.ok(
-        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length === 0,
+      assert.equal(
+        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length,
+        0,
       );
     }));
 
@@ -168,13 +169,15 @@ describe("InstalledPackagesPanel", function () {
       );
 
       assert.equal(fixture.panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.ok(
-        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length === 0,
+      assert.equal(
+        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
+        0,
       );
 
       assert.equal(fixture.panel.refs.devCount.textContent.trim(), "0/1");
-      assert.ok(
-        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length === 0,
+      assert.equal(
+        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length,
+        0,
       );
     });
 
@@ -254,7 +257,7 @@ describe("InstalledPackagesPanel", function () {
       };
 
       fixture.packageManager.replaceAvailableUpdates([update]);
-      assert.ok(display.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [update])));
+      globalThis.assertCalledWith(display, update);
 
       fixture.packageManager.replaceAvailableUpdates([]);
       assert.ok(clear.mock.callCount() > 0);
@@ -476,8 +479,9 @@ describe("InstalledPackagesPanel", function () {
         /^0+$/,
       );
       assert.equal(fixture.panel.element.querySelectorAll(".sub-section .icon-package").length, 3);
-      assert.ok(
-        fixture.panel.element.querySelectorAll(".sub-section .icon-package.has-items").length === 0,
+      assert.equal(
+        fixture.panel.element.querySelectorAll(".sub-section .icon-package.has-items").length,
+        0,
       );
     });
 
@@ -533,9 +537,9 @@ describe("InstalledPackagesPanel", function () {
         /^(0\/0)+$/,
       );
       assert.equal(fixture.panel.element.querySelectorAll(".sub-section .icon-package").length, 3);
-      assert.ok(
-        fixture.panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length ===
-          0,
+      assert.equal(
+        fixture.panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
+        0,
       );
     });
   });

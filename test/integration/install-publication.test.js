@@ -64,8 +64,8 @@ describe("Install Panel publication ownership", () => {
     panel.clearSearchResults();
     completion.resolve();
     await searching;
-    assert.ok(panel.catalogPackageCards.length === 0);
-    assert.ok(panel.refs.resultsContainer.children.length === 0);
+    assert.equal(panel.catalogPackageCards.length, 0);
+    assert.equal(panel.refs.resultsContainer.children.length, 0);
   });
   it("does not allocate a manual card after the actual panel is destroyed", async (t) => {
     panel.showGitInstallPackageCard(source("late"));
@@ -102,9 +102,7 @@ describe("Install Panel publication ownership", () => {
     assert.notEqual(timerCall, undefined);
     await panel.destroy();
     assert.equal(
-      clear.mock.calls
-        .map((call) => call.arguments)
-        .some((args) => args[0] === timerCall.returnValue),
+      globalThis.callArgs(clear).some((args) => args[0] === timerCall.returnValue),
       true,
     );
     timeout.mock.resetCalls();
@@ -144,7 +142,7 @@ describe("Install Panel publication ownership", () => {
     ]);
     await destruction;
     assert.ok(card.destroy.mock.callCount() > 0);
-    assert.ok(panel.catalogPackageCards.length === 0);
+    assert.equal(panel.catalogPackageCards.length, 0);
   });
   it("finishes captured old-card cleanup when the first real card retires its panel", async (t) => {
     await panel.renderCardList(panel.refs.resultsContainer, panel.catalogPackageCards, [

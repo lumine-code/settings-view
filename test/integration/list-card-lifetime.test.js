@@ -55,7 +55,7 @@ describe("Settings package list card ownership", () => {
         repository: "audit/another-owned-card",
       };
       panel.items.dev.setItems([newItem]);
-      assert.ok(panel.itemViews.dev.getViews().length === 0);
+      assert.equal(panel.itemViews.dev.getViews().length, 0);
       assert.equal(create.mock.callCount(), 0);
     });
   }
@@ -69,10 +69,7 @@ describe("Settings package list card ownership", () => {
     panels.push(panel);
 
     await conditionPromise(() => report.mock.callCount() === 1 && panel.packages != null);
-    assert.deepEqual(
-      report.mock.calls.map((call) => call.arguments),
-      [[error.message, error.stack]],
-    );
+    assert.deepEqual(globalThis.callArgs(report), [[error.message, error.stack]]);
     assert.deepEqual(panel.availableUpdates, []);
     assert.deepEqual(panel.packages.installed, []);
   });

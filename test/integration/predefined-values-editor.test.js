@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const PredefinedValuesEditor = require("../../lib/predefined-values-editor");
 
 describe("PredefinedValuesEditor", () => {
@@ -52,9 +51,7 @@ describe("PredefinedValuesEditor", () => {
     editor.onDidCommit(committed);
     editor.select.setValue(".source.python", { emit: true });
     assert.equal(editor.getText(), ".source.python");
-    assert.ok(
-      committed.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [".source.python"])),
-    );
+    globalThis.assertCalledWith(committed, ".source.python");
   });
 
   it("does not select an unrelated predefined value for custom text", () => {

@@ -46,7 +46,7 @@ describe("UpdatesPanel", () => {
     panel = new UpdatesPanel(new SettingsView(), packageManager);
 
     await panel.loadPromise;
-    assert.ok(panel.packageCards.length === 0);
+    assert.equal(panel.packageCards.length, 0);
     assert.equal(panel.refs.updateCount.textContent, "0");
     assert.ok(panel.refs.statusMessage.textContent.includes("up to date"));
   });
@@ -144,8 +144,8 @@ describe("Settings Updates panel ownership", () => {
       release();
       await Promise.all([retired.loadPromise, current.loadPromise]);
 
-      assert.ok(retired.packageCards.length === 0);
-      assert.ok(retired.refs.updatesContainer.childElementCount === 0);
+      assert.equal(retired.packageCards.length, 0);
+      assert.equal(retired.refs.updatesContainer.childElementCount, 0);
       assert.deepEqual(
         current.packageCards.map(({ pack }) => pack.name),
         [name],

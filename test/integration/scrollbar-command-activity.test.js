@@ -9,10 +9,7 @@ describe("Settings scrollbar navigation activity", () => {
     const reveal = t.mock.method(lumine.scrollbars, "reveal", () => {});
     try {
       lumine.commands.dispatch(element, "core:move-down");
-      assert.deepEqual(
-        reveal.mock.calls.map((call) => call.arguments),
-        [[element]],
-      );
+      assert.deepEqual(globalThis.callArgs(reveal), [[element]]);
       reveal.mock.resetCalls();
       element.dispatchEvent(new KeyboardEvent("keydown", { key: "q", bubbles: true }));
       lumine.commands.dispatch(element, "unrelated:unhandled");

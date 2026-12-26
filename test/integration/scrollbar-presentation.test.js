@@ -32,7 +32,7 @@ describe("Settings View scrollbar presentation", () => {
     assert.equal(controller.layer.classList.contains("is-document"), false);
     assert.equal(controller.layer.classList.contains("is-persistent"), false);
     assert.equal(getComputedStyle(controller.vertical.element).boxShadow, "none");
-    assert.ok(panels.offsetWidth - panels.clientWidth === 0);
+    assert.equal(panels.offsetWidth - panels.clientWidth, 0);
     const content = document.createElement("div");
     content.style.height = `${panels.clientHeight + 100}px`;
     const input = document.createElement("input");

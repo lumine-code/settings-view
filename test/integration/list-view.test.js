@@ -85,7 +85,7 @@ describe("ListView", () => {
   });
 
   it("updates the list when the items are changed", () => {
-    assert.ok(container.children.length === 0);
+    assert.equal(container.children.length, 0);
 
     let items = [
       { name: "one", text: "a" },

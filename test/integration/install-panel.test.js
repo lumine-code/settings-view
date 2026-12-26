@@ -1,6 +1,5 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const InstallPanel = require("../../lib/install-panel");
 const PackageManager = require("../../lib/package-manager");
 const SettingsView = require("../../lib/settings-view");
@@ -209,11 +208,7 @@ describe("InstallPanel", function () {
     catalogClient.loadAll.mock.mockImplementation(() => mockResult2);
 
     await panel.loadCatalog({ refresh: true });
-    assert.ok(
-      packageManager.mergeCatalogUpdates.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [packages]),
-      ),
-    );
+    globalThis.assertCalledWith(packageManager.mergeCatalogUpdates, packages);
 
     packageManager.mergeCatalogUpdates.mock.resetCalls();
     const mockResult3 = Promise.resolve({ schemaVersion: 2, packages, errors: [], cached: true });
@@ -395,22 +390,12 @@ describe("InstallPanel", function () {
     await panel.nextPage();
     assert.equal(panel.page, 2);
     assert.equal(panel.browsePackageCards.length, 50);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        scrollIntoView.mock.calls,
-        [{ block: "start" }],
-      ),
-    );
+    globalThis.assertCalledWith(scrollIntoView, { block: "start" });
 
     scrollIntoView.mock.resetCalls();
     await panel.previousPage();
     assert.equal(panel.page, 1);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        scrollIntoView.mock.calls,
-        [{ block: "start" }],
-      ),
-    );
+    globalThis.assertCalledWith(scrollIntoView, { block: "start" });
   });
 
   it("marks progressively available search results as incomplete while indexing", function () {
@@ -701,11 +686,7 @@ describe("InstallPanel", function () {
         const newPack = { gitUrlInfo: gitUrlInfo };
         testContext.mock.method(panel, "updateGitPackageCard", () => {});
         packageManager.emitter.emit("package-installed", { pack: newPack });
-        assert.ok(
-          panel.updateGitPackageCard.mock.calls.some((call) =>
-            isDeepStrictEqual(call.arguments, [newPack]),
-          ),
-        );
+        globalThis.assertCalledWith(panel.updateGitPackageCard, newPack);
       });
     });
   });
@@ -871,10 +852,10 @@ describe("InstallPanel catalog refresh", function () {
     await conditionPromise(() => finished || requests.length > 0);
 
     assert.deepEqual(
-      client.loadAll.mock.calls.map((call) => call.arguments).map(([sources]) => sources),
+      globalThis.callArgs(client.loadAll).map(([sources]) => sources),
       [[firstSource], [secondSource]],
     );
-    assert.ok(requests.length === 0);
+    assert.equal(requests.length, 0);
     requests.forEach((request) => request.reply());
     await completion;
   });

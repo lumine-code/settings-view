@@ -13,48 +13,40 @@ describe("package error notifications", () => {
       stack: `${diagnostic}\n    at package installation`,
     };
     notifyPackageError(null, error, "Unable to update **tree-view**");
-    assert.deepEqual(
-      lumine.notifications.addError.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
       [
-        [
-          "Unable to update **tree-view**",
-          {
-            detail: `${error.message}\n\n${error.stderr}\n\n${error.stack}`,
-            detailCollapsed: true,
-            dismissable: true,
-          },
-        ],
+        "Unable to update **tree-view**",
+        {
+          detail: `${error.message}\n\n${error.stderr}\n\n${error.stack}`,
+          detailCollapsed: true,
+          dismissable: true,
+        },
       ],
-    );
+    ]);
   });
 
   it("uses a concise default when only an error is available", () => {
     notifyPackageError(null, { message: "ENOENT", stderr: "ENOENT" });
-    assert.deepEqual(
-      lumine.notifications.addError.mock.calls.map((call) => call.arguments),
-      [["The package operation failed.", { detail: "ENOENT", dismissable: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
+      ["The package operation failed.", { detail: "ENOENT", dismissable: true }],
+    ]);
   });
 
   it("shows a short error and puts its stack behind the stack trace control", () => {
     const error = new Error("The selected tag is unavailable.");
     notifyPackageError(null, error, "Unable to install the package.");
-    assert.deepEqual(
-      lumine.notifications.addError.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
       [
-        [
-          "Unable to install the package.",
-          { detail: error.message, stack: error.stack, dismissable: true },
-        ],
+        "Unable to install the package.",
+        { detail: error.message, stack: error.stack, dismissable: true },
       ],
-    );
+    ]);
   });
 
   it("can report a failure without diagnostics", () => {
     notifyPackageError(null, null, "Unable to load the package catalog.");
-    assert.deepEqual(
-      lumine.notifications.addError.mock.calls.map((call) => call.arguments),
-      [["Unable to load the package catalog.", { dismissable: true }]],
-    );
+    assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
+      ["Unable to load the package catalog.", { dismissable: true }],
+    ]);
   });
 });

@@ -23,23 +23,23 @@ describe("SearchSettingsPanel", () => {
   });
 
   describe("handleSettingsString", () => {
-    it("handles null values", async () => {
+    it("handles null values", () => {
       assert.equal(searchSettingsPanel.handleSettingsString(null), "");
     });
 
-    it("converts uppercase to lowercase", async () => {
+    it("converts uppercase to lowercase", () => {
       assert.equal(searchSettingsPanel.handleSettingsString("Hello World"), "hello world");
     });
   });
 
   describe("getScore", () => {
-    it("returns a positive score and match indexes for a matching query", async () => {
+    it("returns a positive score and match indexes for a matching query", () => {
       const result = searchSettingsPanel.getScore("hello world", "hello");
       assert.ok(result.score > 0);
       assert.ok(result.matchIndexes.length > 0);
     });
 
-    it("returns zero for non-matching and empty inputs", async () => {
+    it("returns zero for non-matching and empty inputs", () => {
       assert.deepEqual(searchSettingsPanel.getScore("hello", "xyz"), {
         score: 0,
         matchIndexes: [],
@@ -52,7 +52,7 @@ describe("SearchSettingsPanel", () => {
   });
 
   describe("generateRanks", () => {
-    it("ranks primary fields", async () => {
+    it("ranks primary fields", () => {
       const result = searchSettingsPanel.generateRanks(
         "tab",
         "Tab Setting",
@@ -64,7 +64,7 @@ describe("SearchSettingsPanel", () => {
       assert.ok(result.matchIndexes.length > 0);
     });
 
-    it("allows description-only matches with a lower weight", async () => {
+    it("allows description-only matches with a lower weight", () => {
       const result = searchSettingsPanel.generateRanks(
         "indentation",
         "Width",
@@ -77,7 +77,7 @@ describe("SearchSettingsPanel", () => {
   });
 
   describe("schema collection", () => {
-    it("recursively indexes nested settings without mutating their schemas", async () => {
+    it("recursively indexes nested settings without mutating their schemas", () => {
       const schema = {
         example: {
           type: "object",
@@ -106,7 +106,7 @@ describe("SearchSettingsPanel", () => {
       assert.equal(schema.example.properties.group.rank, undefined);
     });
 
-    it("omits settings that have no editable destination", async () => {
+    it("omits settings that have no editable destination", () => {
       const results = searchSettingsPanel.collectSettings({
         core: {
           type: "object",
@@ -124,7 +124,7 @@ describe("SearchSettingsPanel", () => {
   });
 
   describe("query filters", () => {
-    it("switches the active filter when a filter button is clicked", async () => {
+    it("switches the active filter when a filter button is clicked", () => {
       const editorButton = searchSettingsPanel.refs.filterGroup.querySelector(
         '[data-search-filter="editor"]',
       );
@@ -140,14 +140,14 @@ describe("SearchSettingsPanel", () => {
       );
     });
 
-    it("supports case-insensitive namespace prefixes", async () => {
+    it("supports case-insensitive namespace prefixes", () => {
       assert.deepEqual(searchSettingsPanel.parseQuery("Editor: font size"), {
         filter: "editor",
         searchTerm: "font size",
       });
     });
 
-    it("uses the selected filter when no prefix is present", async () => {
+    it("uses the selected filter when no prefix is present", () => {
       searchSettingsPanel.activeFilter = "packages";
       assert.deepEqual(searchSettingsPanel.parseQuery("spell check"), {
         filter: "packages",
@@ -157,7 +157,7 @@ describe("SearchSettingsPanel", () => {
   });
 
   describe("search states", () => {
-    it("shows guidance before a query and a useful empty result message", async () => {
+    it("shows guidance before a query and a useful empty result message", () => {
       assert.equal(isDisplayed(searchSettingsPanel.refs.resultsSection), false);
       assert.ok(searchSettingsPanel.refs.searchStatus.textContent.includes("Type a setting name"));
 
@@ -177,9 +177,9 @@ describe("SearchSettingsPanel", () => {
     // trivially true, so assert on the property the panel actually sets.
     const sectionDisplay = (panel) => panel.refs.recentSection.style.display;
 
-    it("hides the section when nothing has been opened yet", async () => {
+    it("hides the section when nothing has been opened yet", () => {
       assert.equal(sectionDisplay(searchSettingsPanel), "none");
-      assert.ok(searchSettingsPanel.refs.recentResults.children.length === 0);
+      assert.equal(searchSettingsPanel.refs.recentResults.children.length, 0);
     });
 
     it("lists the opened settings most recent first", async () => {

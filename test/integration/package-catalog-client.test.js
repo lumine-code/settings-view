@@ -1,6 +1,5 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -477,9 +476,7 @@ describe("PackageCatalogClient", function () {
     });
     assert.ok(packageManager.runCatalogGit.mock.callCount() > 0);
     assert.equal(
-      fetchImpl.mock.calls
-        .map((call) => call.arguments)
-        .some(([url]) => url.includes(`/${SHA_1}/package.json`)),
+      globalThis.callArgs(fetchImpl).some(([url]) => url.includes(`/${SHA_1}/package.json`)),
       true,
     );
   });
@@ -613,9 +610,7 @@ describe("PackageCatalogClient", function () {
       badges: [],
     });
     assert.equal(
-      fetchImpl.mock.calls
-        .map((call) => call.arguments)
-        .some((args) => args[0].includes(`/${SHA_1}/package.json`)),
+      globalThis.callArgs(fetchImpl).some((args) => args[0].includes(`/${SHA_1}/package.json`)),
       true,
     );
   });
@@ -744,19 +739,15 @@ describe("PackageCatalogClient", function () {
       { type: "latest", value: "v2.0.0" },
     );
     assert.equal(metadata.name, "renamed-package");
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        client.fetchManifest.mock.calls,
-        [
-          {
-            originKey: "github.com/owner/package",
-            repository: "owner/package",
-            manualSource: true,
-          },
-          SHA_2,
-          null,
-        ],
-      ),
+    globalThis.assertCalledWith(
+      client.fetchManifest,
+      {
+        originKey: "github.com/owner/package",
+        repository: "owner/package",
+        manualSource: true,
+      },
+      SHA_2,
+      null,
     );
   });
 
@@ -896,8 +887,7 @@ describe("PackageCatalogClient", function () {
       signal: controller.signal,
       onRecord: () => controller.abort(),
     });
-    const requests = () =>
-      cacheService.mock.calls.map((call) => call.arguments).map(([request]) => request);
+    const requests = () => globalThis.callArgs(cacheService).map(([request]) => request);
 
     try {
       await Promise.race([
@@ -1254,7 +1244,7 @@ describe("PackageCatalogClient", function () {
           true,
         );
         assert.deepEqual(
-          onRecord.mock.calls.map((call) => call.arguments).map(([pack]) => pack.name),
+          globalThis.callArgs(onRecord).map(([pack]) => pack.name),
           ["completed-package"],
         );
         second = client.loadAll([secondUrl], { refresh: true, signal: secondController.signal });
@@ -1345,7 +1335,7 @@ describe("PackageCatalogClient", function () {
 
       try {
         await conditionPromise(() => packageManager.runCatalogGit.mock.callCount() === 4);
-        const calls = packageManager.runCatalogGit.mock.calls.map((call) => call.arguments);
+        const calls = globalThis.callArgs(packageManager.runCatalogGit);
         assert.deepEqual(
           calls.map(([[command]]) => command),
           ["ls-remote", "init", "remote", "fetch"],

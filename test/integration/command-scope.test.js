@@ -39,10 +39,7 @@ describe("Settings command scopes", () => {
           for (const type of ["keyDown", "char", "keyUp"])
             await ipcRenderer.invoke("lumine:window", "sendInputEvent", { type, keyCode: "Down" });
           assert.ok(panel.element.scrollTop > 0);
-          assert.deepEqual(
-            reveal.mock.calls.map((call) => call.arguments),
-            [[panel.element]],
-          );
+          assert.deepEqual(globalThis.callArgs(reveal), [[panel.element]]);
         }
       } finally {
         docs.destroy();

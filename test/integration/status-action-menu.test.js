@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { Disposable } = require("lumine");
 
 describe("settings-view status action menus", () => {
@@ -58,22 +57,14 @@ describe("settings-view status action menus", () => {
     assert.equal(open.mock.callCount(), 0);
     assert.equal(dispatch.mock.callCount(), 0);
     gear.element.click();
-    assert.ok(
-      open.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["lumine://config"])),
-    );
+    globalThis.assertCalledWith(open, "lumine://config");
     updates.element.click();
     assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments).map(([, command]) => command),
+      globalThis.callArgs(dispatch).map(([, command]) => command),
       [gearMenu[0].command, lumine.contextMenu.templateForElement(updates.element)[0].command],
     );
-    assert.ok(
-      open.mock.calls.some((call) => isDeepStrictEqual(call.arguments, ["lumine://config/update"])),
-    );
+    globalThis.assertCalledWith(open, "lumine://config/update");
     lumine.commands.dispatch(gear.element, gearMenu[4].command);
-    assert.ok(
-      open.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["lumine://config/packages"]),
-      ),
-    );
+    globalThis.assertCalledWith(open, "lumine://config/packages");
   });
 });

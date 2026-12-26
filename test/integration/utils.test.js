@@ -1,6 +1,5 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const {
   openExternal,
   ownerFromRepository,
@@ -19,11 +18,10 @@ describe("Utils", () => {
       t.mock.method(lumine.notifications, "addWarning", () => {});
 
       assert.equal(await openExternal("error: bad response"), false);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.notifications.addWarning.mock.calls,
-          ["Unable to open the external link.", { detail: error.message, dismissable: true }],
-        ),
+      globalThis.assertCalledWith(
+        lumine.notifications.addWarning,
+        "Unable to open the external link.",
+        { detail: error.message, dismissable: true },
       );
     });
   });

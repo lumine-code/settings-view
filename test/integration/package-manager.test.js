@@ -103,10 +103,7 @@ describe("PackageManager", function () {
       const surviving = packageManager.runCatalogGit(args, { cwd, signal: second.signal });
       const [abortedProcess, survivingProcess] = launches;
 
-      assert.deepEqual(
-        create.mock.calls.map((call) => call.arguments),
-        [["git"], ["git"]],
-      );
+      assert.deepEqual(globalThis.callArgs(create), [["git"], ["git"]]);
       assert.deepEqual(abortedProcess.args, args);
       assert.equal(abortedProcess.cwd, cwd);
       assert.equal(abortedProcess.options.killSignal, "SIGKILL");
@@ -462,7 +459,7 @@ describe("PackageManager", function () {
 
       await conditionPromise(() => installCallback.mock.callCount() === 1);
 
-      assert.ok(installCallback.mock.calls[0].arguments.length === 0);
+      assert.equal(installCallback.mock.calls[0].arguments.length, 0);
       // install() does not activate (installGitHubPackage is stubbed here, so
       // its afterSwap never runs) — proving activation isn't done twice.
       assert.equal(lumine.packages.activatePackage.mock.callCount(), 0);
@@ -552,30 +549,23 @@ describe("PackageManager", function () {
 
       await conditionPromise(() => updateCallback.mock.callCount() === 1);
 
-      assert.ok(updateCallback.mock.calls[0].arguments.length === 0);
+      assert.equal(updateCallback.mock.calls[0].arguments.length, 0);
       assert.deepEqual(packageManager.getAvailableUpdates(), []);
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          packageManager.installGitHubPackage.mock.calls,
-          [
-            {
-              name: "user/foo#branch:main",
-              latestSha: "d".repeat(40),
-              resolvedSha: "d".repeat(40),
-              resolvedRef: { type: "branch", value: "main" },
-              selectedRef: { type: "branch", value: "main" },
-              updatePolicy: "branch",
-              apmInstallSource: {
-                type: "git",
-                source: "user/foo#branch:main",
-                selector: { type: "branch", value: "main" },
-                updatePolicy: "branch",
-                sha: "abc123",
-              },
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(packageManager.installGitHubPackage, {
+        name: "user/foo#branch:main",
+        latestSha: "d".repeat(40),
+        resolvedSha: "d".repeat(40),
+        resolvedRef: { type: "branch", value: "main" },
+        selectedRef: { type: "branch", value: "main" },
+        updatePolicy: "branch",
+        apmInstallSource: {
+          type: "git",
+          source: "user/foo#branch:main",
+          selector: { type: "branch", value: "main" },
+          updatePolicy: "branch",
+          sha: "abc123",
+        },
+      });
     });
   });
 
@@ -625,17 +615,9 @@ describe("PackageManager", function () {
       const uninstallCallback = testContext.mock.fn();
       await packageManager.uninstall({ name: "active-pkg", path: packagePath }, uninstallCallback);
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.packages.unloadPackage.mock.calls,
-          [
-            "active-pkg",
-            {
-              preserveModuleCache: false,
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.packages.unloadPackage, "active-pkg", {
+        preserveModuleCache: false,
+      });
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.equal(uninstallCallback.mock.calls.at(-1).arguments[0], undefined);
       fs.removeSync(root);
@@ -700,18 +682,10 @@ describe("PackageManager", function () {
       testContext.mock.method(lumine.packages, "reconcilePackage", () => reconcilePackageResult);
 
       await packageManager.uninstall({ name: "search-panel", path: packagePath });
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.packages.reconcilePackage.mock.calls,
-          [
-            "search-panel",
-            {
-              lifecycleState: "loaded",
-              packagePath,
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.packages.reconcilePackage, "search-panel", {
+        lifecycleState: "loaded",
+        packagePath,
+      });
       assert.ok(lumine.config.get("core.disabledPackages").includes("search-panel"));
       fs.removeSync(root);
     });
@@ -745,23 +719,11 @@ describe("PackageManager", function () {
 
       await packageManager.uninstall({ name: "table-editor", path: packagePath });
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          lumine.packages.unloadPackage.mock.calls,
-          [
-            "table-editor",
-            {
-              preserveModuleCache: true,
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(lumine.packages.unloadPackage, "table-editor", {
+        preserveModuleCache: true,
+      });
       assert.equal(lumine.packages.reconcilePackage.mock.callCount(), 0);
-      assert.ok(
-        packageManager.notifyRestartRequired.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["table-editor"]),
-        ),
-      );
+      globalThis.assertCalledWith(packageManager.notifyRestartRequired, "table-editor");
       fs.removeSync(root);
     });
 
@@ -884,10 +846,9 @@ describe("PackageManager", function () {
         uninstallCallback,
       );
 
-      assert.deepEqual(
-        lumine.packages.restorePackageLifecycle.mock.calls.map((call) => call.arguments),
-        [[restored, "loaded"]],
-      );
+      assert.deepEqual(globalThis.callArgs(lumine.packages.restorePackageLifecycle), [
+        [restored, "loaded"],
+      ]);
       assert.ok(uninstallCallback.mock.callCount() > 0);
       assert.equal(uninstallCallback.mock.calls.at(-1).arguments[0].message, "directory is locked");
       fs.removeSync(root);
@@ -1159,10 +1120,7 @@ describe("PackageManager", function () {
 
       await packageManager.installGitHubPackage(pack);
 
-      assert.deepEqual(
-        unload.mock.calls.map((call) => call.arguments),
-        [[name, { preserveModuleCache: true }]],
-      );
+      assert.deepEqual(globalThis.callArgs(unload), [[name, { preserveModuleCache: true }]]);
       assert.equal(activate.mock.callCount(), 0);
       assert.ok(!lumine.packages.getLoadedPackage(name));
       assert.equal(fs.readFileSync(path.join(target, "generation"), "utf8"), "candidate");
@@ -1265,21 +1223,17 @@ describe("PackageManager", function () {
           )(failure),
         );
 
-        assert.deepEqual(
-          lumine.packages.unloadPackage.mock.calls.map((call) => call.arguments),
+        assert.deepEqual(globalThis.callArgs(lumine.packages.unloadPackage), [
           [
-            [
-              fixture.name,
-              {
-                preserveModuleCache: false,
-              },
-            ],
+            fixture.name,
+            {
+              preserveModuleCache: false,
+            },
           ],
-        );
-        assert.deepEqual(
-          lumine.packages.restorePackageLifecycle.mock.calls.map((call) => call.arguments),
-          [[fixture.restored, "loaded"]],
-        );
+        ]);
+        assert.deepEqual(globalThis.callArgs(lumine.packages.restorePackageLifecycle), [
+          [fixture.restored, "loaded"],
+        ]);
         assert.equal(fixture.loaded, fixture.restored);
         assert.equal(fixture.lifecycleState, "loaded");
         assert.equal(packageManager.activateInstalledPackage.mock.callCount(), 0);
@@ -1358,10 +1312,9 @@ describe("PackageManager", function () {
             );
             assert.equal(fs.existsSync(path.join(fixture.target, "old-marker")), false);
           } else {
-            assert.deepEqual(
-              lumine.packages.restorePackageLifecycle.mock.calls.map((call) => call.arguments),
-              [[fixture.restored, "loaded"]],
-            );
+            assert.deepEqual(globalThis.callArgs(lumine.packages.restorePackageLifecycle), [
+              [fixture.restored, "loaded"],
+            ]);
             if (scenario === "reconcile failed") {
               assert.deepEqual(failure.errors, [
                 activationFailure,
@@ -1404,11 +1357,7 @@ describe("PackageManager", function () {
       await packageManager.installGitHubPackage(pack).catch(() => (rejected = true));
 
       assert.equal(rejected, true);
-      assert.ok(
-        packageManager.resolvePackageSource.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["lumine-code/hydrogen-next"]),
-        ),
-      );
+      globalThis.assertCalledWith(packageManager.resolvePackageSource, "lumine-code/hydrogen-next");
     });
 
     it("preserves an explicit version selector from installSource", async (testContext) => {
@@ -1429,10 +1378,9 @@ describe("PackageManager", function () {
 
       assert.equal(rejected, true);
       // The pinned tag must survive; installing the bare repo would grab latest.
-      assert.ok(
-        packageManager.resolvePackageSource.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["asiloisad/community-invert-colors@0.4.0"]),
-        ),
+      globalThis.assertCalledWith(
+        packageManager.resolvePackageSource,
+        "asiloisad/community-invert-colors@0.4.0",
       );
     });
 
@@ -1479,16 +1427,8 @@ describe("PackageManager", function () {
         { packagePath: pack.path },
       );
 
-      assert.ok(
-        lumine.packages.loadPackage.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["new-package"]),
-        ),
-      );
-      assert.ok(
-        lumine.packages.startPackage.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["new-package"]),
-        ),
-      );
+      globalThis.assertCalledWith(lumine.packages.loadPackage, "new-package");
+      globalThis.assertCalledWith(lumine.packages.startPackage, "new-package");
       await assert.doesNotReject(result);
     });
 
@@ -1523,10 +1463,9 @@ describe("PackageManager", function () {
           },
         );
 
-        assert.deepEqual(
-          lumine.packages.restorePackageLifecycle.mock.calls.map((call) => call.arguments),
-          [[pack, lifecycleState]],
-        );
+        assert.deepEqual(globalThis.callArgs(lumine.packages.restorePackageLifecycle), [
+          [pack, lifecycleState],
+        ]);
         assert.equal(lumine.packages.startPackage.mock.callCount(), 0);
       });
     }
@@ -1834,7 +1773,7 @@ describe("PackageManager", function () {
       assert.equal(updates[0].latestSha, "2".repeat(40));
       assert.equal(updates[0].latestVersion, "2.0.0");
       assert.deepEqual(updates[0].resolvedRef, { type: "latest", value: "v2.0.0" });
-      assert.ok(changed.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [updates])));
+      globalThis.assertCalledWith(changed, updates);
     });
 
     it("ignores equal releases, branches, and snapshots not matching their manifest", function (testContext) {

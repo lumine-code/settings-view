@@ -1,6 +1,5 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -94,11 +93,7 @@ describe("PackageDetailView", function () {
 
     view.openMarkdownFile("/tmp/read me.md");
 
-    assert.ok(
-      lumine.workspace.open.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["markdown-preview:///tmp/read%20me.md"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.workspace.open, "markdown-preview:///tmp/read%20me.md");
   });
 
   it("shows every section at once and lists them in the table of contents", (testContext) => {
@@ -439,12 +434,7 @@ describe("PackageDetailView", function () {
     assert.notEqual(view.refs.licenseButton.style.display, "none");
     testContext.mock.method(lumine.shell, "openExternal", () => {});
     view.refs.licenseButton.click();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        lumine.shell.openExternal.mock.calls,
-        [metadata.licenseSource],
-      ),
-    );
+    globalThis.assertCalledWith(lumine.shell.openExternal, metadata.licenseSource);
   });
 
   it("asks the catalog where the LICENSE is only once the button is clicked", async (testContext) => {
@@ -481,11 +471,7 @@ describe("PackageDetailView", function () {
 
     await view.openLicense();
     assert.ok(loadLicense.mock.callCount() > 0);
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [source]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.shell.openExternal, source);
   });
 
   it("opens third-party notices lazily and forgets their URL when the selected ref changes", async (testContext) => {
@@ -520,12 +506,8 @@ describe("PackageDetailView", function () {
     assert.equal(loadNotices.mock.callCount(), 0);
     assert.notEqual(view.refs.noticesButton.style.display, "none");
     await view.openThirdPartyNotices();
-    assert.ok(loadNotices.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [metadata])));
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [source]),
-      ),
-    );
+    globalThis.assertCalledWith(loadNotices, metadata);
+    globalThis.assertCalledWith(lumine.shell.openExternal, source);
     assert.equal(metadata.noticesSource, source);
     view.applySelectedRef({ resolvedSha: "c".repeat(40), previewVersion: true });
     assert.equal(metadata.noticesSource, undefined);
@@ -546,17 +528,10 @@ describe("PackageDetailView", function () {
       testContext.mock.method(view, "openMarkdownFile", () => {});
       await view.openLicense();
       await view.openThirdPartyNotices();
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          view.openMarkdownFile.mock.calls,
-          [path.join(directory, "LICENSE")],
-        ),
-      );
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          view.openMarkdownFile.mock.calls,
-          [path.join(directory, "THIRD_PARTY_NOTICES")],
-        ),
+      globalThis.assertCalledWith(view.openMarkdownFile, path.join(directory, "LICENSE"));
+      globalThis.assertCalledWith(
+        view.openMarkdownFile,
+        path.join(directory, "THIRD_PARTY_NOTICES"),
       );
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
@@ -673,7 +648,7 @@ describe("PackageDetailView", function () {
     );
 
     // The package is already loaded locally, so no registry request is made.
-    assert.ok(packageManager.client.package.mock.callCount() === 0);
+    assert.equal(packageManager.client.package.mock.callCount(), 0);
   });
 
   it("uses hydrated metadata without calling the legacy API by name", function (testContext) {
@@ -721,7 +696,7 @@ describe("PackageDetailView", function () {
     assert.equal(packageManager.client.package.mock.callCount(), 0);
     assert.notEqual(view.refs.errorMessage.classList.contains("hidden"), true);
     assert.equal(view.refs.loadingMessage.classList.contains("hidden"), true);
-    assert.ok(view.element.querySelectorAll(".package-card").length === 0);
+    assert.equal(view.element.querySelectorAll(".package-card").length, 0);
   });
 
   it("renders the README successfully after a call to the lumine.io api", function (testContext) {
@@ -733,8 +708,8 @@ describe("PackageDetailView", function () {
 
   it("renders the README successfully with sanitized html", function (testContext) {
     loadPackageFromRemote(testContext, "package-with-readme");
-    assert.ok(view.element.querySelectorAll(".package-readme script").length === 0);
-    assert.ok(view.element.querySelectorAll(".package-readme iframe").length === 0);
+    assert.equal(view.element.querySelectorAll(".package-readme script").length, 0);
+    assert.equal(view.element.querySelectorAll(".package-readme iframe").length, 0);
     assert.equal(
       view.element.querySelectorAll('.package-readme input[type="checkbox"][disabled]').length,
       2,
@@ -769,12 +744,9 @@ describe("PackageDetailView", function () {
     loadCustomPackageFromRemote(testContext, "package-without-bugs-property");
     testContext.mock.method(lumine.shell, "openExternal", () => {});
     view.refs.issueButton.click();
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [
-          "https://github.com/example/package-without-bugs-property/issues/new",
-        ]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.shell.openExternal,
+      "https://github.com/example/package-without-bugs-property/issues/new",
     );
   });
 
@@ -782,10 +754,9 @@ describe("PackageDetailView", function () {
     loadCustomPackageFromRemote(testContext, "package-with-bugs-property-url-string");
     testContext.mock.method(lumine.shell, "openExternal", () => {});
     view.refs.issueButton.click();
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["https://example.com/custom-issue-tracker/new"]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.shell.openExternal,
+      "https://example.com/custom-issue-tracker/new",
     );
   });
 
@@ -793,10 +764,9 @@ describe("PackageDetailView", function () {
     loadCustomPackageFromRemote(testContext, "package-with-bugs-property-url");
     testContext.mock.method(lumine.shell, "openExternal", () => {});
     view.refs.issueButton.click();
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["https://example.com/custom-issue-tracker/new"]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.shell.openExternal,
+      "https://example.com/custom-issue-tracker/new",
     );
   });
 
@@ -804,11 +774,7 @@ describe("PackageDetailView", function () {
     loadCustomPackageFromRemote(testContext, "package-with-bugs-property-email");
     testContext.mock.method(lumine.shell, "openExternal", () => {});
     view.refs.issueButton.click();
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["mailto:issues@example.com"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.shell.openExternal, "mailto:issues@example.com");
   });
 
   it("should show 'Install' as the first breadcrumb by default", function (testContext) {

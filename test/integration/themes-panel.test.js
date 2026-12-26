@@ -82,7 +82,7 @@ describe("ThemesPanel", function () {
         "one-night-ui",
         "one-night-syntax",
       ]);
-      assert.ok(reloadedHandler.mock.callCount() === 0);
+      assert.equal(reloadedHandler.mock.callCount(), 0);
     }));
 
   describe("when the theme mode is selected", () =>
@@ -207,12 +207,13 @@ describe("ThemesPanel", function () {
       );
 
       assert.equal(panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.ok(
-        panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length === 0,
+      assert.equal(
+        panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
+        0,
       );
 
       assert.equal(panel.refs.devCount.textContent.trim(), "0/1");
-      assert.ok(panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length === 0);
+      assert.equal(panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length, 0);
     });
 
     it("retains each directory and the active filter when refreshing theme cards", async () => {
@@ -359,8 +360,9 @@ describe("ThemesPanel", function () {
         assert.match(heading.textContent, /^0+$/);
       }
       assert.equal(panel.element.querySelectorAll(".sub-section .icon-paintcan").length, 3);
-      assert.ok(
-        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length === 0,
+      assert.equal(
+        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
+        0,
       );
     });
 
@@ -389,8 +391,9 @@ describe("ThemesPanel", function () {
         assert.match(heading.textContent, /^(0\/0)+$/);
       }
       assert.equal(panel.element.querySelectorAll(".sub-section .icon-paintcan").length, 3);
-      assert.ok(
-        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length === 0,
+      assert.equal(
+        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
+        0,
       );
     });
   });

@@ -1,6 +1,5 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const BadgeView = require("../../lib/badge-view");
 
 describe("BadgeView", function () {
@@ -31,10 +30,6 @@ describe("BadgeView", function () {
     assert.ok(view.element.classList.contains("has-link"));
     globalThis.attachToDOM(view.element);
     view.element.click();
-    assert.ok(
-      lumine.shell.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["https://example.test/badge"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.shell.openExternal, "https://example.test/badge");
   });
 });

@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const SearchSettingView = require("../../lib/search-setting-view");
 
 describe("SearchSettingView", () => {
@@ -42,16 +41,12 @@ describe("SearchSettingView", () => {
       view.refs.settingLink.getAttribute("href"),
       "lumine://config/packages/search-test-package",
     );
-    assert.ok(view.refs.settingLink.tabIndex === 0);
+    assert.equal(view.refs.settingLink.tabIndex, 0);
   });
 
   it("opens and reveals the selected setting", () => {
     view.refs.settingLink.click();
-    assert.ok(
-      settingsView.openSetting.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["search-test-package.nested.enabled"]),
-      ),
-    );
+    globalThis.assertCalledWith(settingsView.openSetting, "search-test-package.nested.enabled");
   });
 
   it("renders setting descriptions as sanitized markdown", () => {

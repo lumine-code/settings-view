@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const path = require("path");
 const KeybindingsPanel = require("../../lib/keybindings-panel");
 
@@ -138,9 +137,9 @@ describe("KeybindingsPanel", function () {
     panel = new KeybindingsPanel();
     panel.element.style.display = "none";
 
-    assert.ok(panel.refs.keybindingRows.children.length === 0);
+    assert.equal(panel.refs.keybindingRows.children.length, 0);
     await conditionPromise(() => !panel.renderFrame.pending);
-    assert.ok(panel.refs.keybindingRows.children.length === 0);
+    assert.equal(panel.refs.keybindingRows.children.length, 0);
     panel.show();
     await conditionPromise(() => panel.refs.keybindingRows.children.length === bindings.length);
   });
@@ -182,10 +181,7 @@ describe("KeybindingsPanel", function () {
     assert.equal(callbacks.length, 2);
 
     panel.renderKeyBindings([keyBindings[0]], "");
-    assert.deepEqual(
-      owner.cancelAnimationFrame.mock.calls.map((call) => call.arguments),
-      [[2]],
-    );
+    assert.deepEqual(globalThis.callArgs(owner.cancelAnimationFrame), [[2]]);
     callbacks[1](16);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].dataset.command, keyBindings[0].command);
@@ -197,17 +193,17 @@ describe("KeybindingsPanel", function () {
     const workspaceElement = lumine.views.getView(lumine.workspace);
 
     panel.refs.openKeymapButton.click();
-    assert.ok(
-      lumine.commands.dispatch.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [workspaceElement, "application:open-your-keymap"]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.commands.dispatch,
+      workspaceElement,
+      "application:open-your-keymap",
     );
 
     panel.refs.resolverButton.click();
-    assert.ok(
-      lumine.commands.dispatch.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [workspaceElement, "keybinding-resolver:toggle"]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.commands.dispatch,
+      workspaceElement,
+      "keybinding-resolver:toggle",
     );
   });
 

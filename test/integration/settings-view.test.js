@@ -1,7 +1,6 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 
-const { isDeepStrictEqual } = require("node:util");
 const path = require("path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -88,12 +87,9 @@ describe("SettingsView", function () {
       await lumine.uriHandlers.handleURI(
         "lumine://settings-view/install?source=lumine-code%2Fjupyter-view%40v1.0.0",
       );
-      assert.ok(
-        lumine.workspace.open.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, [
-            "lumine://config/install?source=lumine-code%2Fjupyter-view%40v1.0.0",
-          ]),
-        ),
+      globalThis.assertCalledWith(
+        lumine.workspace.open,
+        "lumine://config/install?source=lumine-code%2Fjupyter-view%40v1.0.0",
       );
     });
 
@@ -168,7 +164,7 @@ describe("SettingsView", function () {
   });
 
   describe("when a package operation fails", function () {
-    it("surfaces one operation summary with the complete literal diagnostic", async (t) => {
+    it("surfaces one operation summary with the complete literal diagnostic", (t) => {
       t.mock.method(lumine.notifications, "addError");
       const error = new Error("Installing “broken” failed.");
       error.stderr = "npm ERR! boom";
@@ -192,16 +188,10 @@ describe("SettingsView", function () {
       const first = main.consumeSnippets(snippets);
       const second = main.consumeSnippets(snippets);
       first.dispose();
-      assert.deepEqual(
-        observed.mock.calls.map((call) => call.arguments),
-        [[snippets]],
-      );
+      assert.deepEqual(globalThis.callArgs(observed), [[snippets]]);
 
       second.dispose();
-      assert.deepEqual(
-        observed.mock.calls.map((call) => call.arguments),
-        [[snippets], [fallback]],
-      );
+      assert.deepEqual(globalThis.callArgs(observed), [[snippets], [fallback]]);
       observation.dispose();
     });
   });
@@ -224,11 +214,7 @@ describe("SettingsView", function () {
       assert.equal(options.buttons[0].text, "Enable Settings View");
 
       options.buttons[0].onDidClick();
-      assert.ok(
-        lumine.packages.enablePackage.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["settings-view"]),
-        ),
-      );
+      globalThis.assertCalledWith(lumine.packages.enablePackage, "settings-view");
       assert.ok(notification.dismiss.mock.callCount() > 0);
       if (lumine.packages.getPackageLifecycleState("settings-view") === "active") {
         await lumine.packages.deactivatePackage("settings-view");
@@ -272,7 +258,7 @@ describe("SettingsView", function () {
       }
     });
 
-    it("remembers which panel was visible", async () => {
+    it("remembers which panel was visible", () => {
       settingsView.showPanel("Themes");
       const newSettingsView = main.createSettingsView(settingsView.serialize());
       settingsView.destroy();
@@ -369,7 +355,7 @@ describe("SettingsView", function () {
       assert.deepEqual(newSettingsView.activePanel, { name: "Core", options: {} });
     });
 
-    it("serializes the active panel name even when the panels were never initialized", async () => {
+    it("serializes the active panel name even when the panels were never initialized", () => {
       settingsView.showPanel("Themes");
       const settingsView2 = main.createSettingsView(settingsView.serialize());
       const settingsView3 = main.createSettingsView(settingsView2.serialize());
@@ -398,7 +384,7 @@ describe("SettingsView", function () {
       assert.equal(element.style.display, "");
     });
 
-    it("defaults to the Search panel when settings search is enabled", async () => {
+    it("defaults to the Search panel when settings search is enabled", () => {
       lumine.config.set("settings-view.enableSettingsSearch", true);
       const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
       globalThis.attachToDOM(view.element);
@@ -407,7 +393,7 @@ describe("SettingsView", function () {
       view.destroy();
     });
 
-    it("falls back to the Core panel when settings search is disabled", async () => {
+    it("falls back to the Core panel when settings search is disabled", () => {
       lumine.config.set("settings-view.enableSettingsSearch", false);
       const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
       globalThis.attachToDOM(view.element);
@@ -416,7 +402,7 @@ describe("SettingsView", function () {
       view.destroy();
     });
 
-    it("focuses the search editor rather than the panel that contains it", async () => {
+    it("focuses the search editor rather than the panel that contains it", () => {
       lumine.config.set("settings-view.enableSettingsSearch", true);
       const view = main.createSettingsView({ packageManager, snippetsProvider: SnippetsProvider });
       globalThis.attachToDOM(view.element);
@@ -592,7 +578,7 @@ describe("SettingsView", function () {
         }));
 
       describe("the theme mode commands", () =>
-        it("set theme.mode without opening a settings view", async () => {
+        it("set theme.mode without opening a settings view", () => {
           const workspaceElement = lumine.views.getView(lumine.workspace);
 
           lumine.commands.dispatch(workspaceElement, "settings-view:use-dark-mode");
@@ -787,7 +773,7 @@ describe("SettingsView", function () {
         assert.equal(settingsView.refs.panels.contains(detailInitial.element), true);
       });
 
-      it("recreates an origin-keyed detail panel when a selected ref changes the package name", async () => {
+      it("recreates an origin-keyed detail panel when a selected ref changes the package name", () => {
         settingsView = main.createSettingsView({
           packageManager,
           snippetsProvider: SnippetsProvider,
@@ -837,16 +823,9 @@ describe("SettingsView", function () {
           name: "Install",
           options: { uri: "lumine://config/install/package:something" },
         });
-        assert.ok(
-          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-            InstallPanel.prototype.beforeShow.mock.calls,
-            [
-              {
-                uri: "lumine://config/install/package:something",
-              },
-            ],
-          ),
-        );
+        globalThis.assertCalledWith(InstallPanel.prototype.beforeShow, {
+          uri: "lumine://config/install/package:something",
+        });
       });
 
       it("passes the URI to a pane's beforeShow() method after initialization", async (t) => {
@@ -866,16 +845,9 @@ describe("SettingsView", function () {
           name: "Install",
           options: { uri: "lumine://config/install/package:something" },
         });
-        assert.ok(
-          ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-            InstallPanel.prototype.beforeShow.mock.calls,
-            [
-              {
-                uri: "lumine://config/install/package:something",
-              },
-            ],
-          ),
-        );
+        globalThis.assertCalledWith(InstallPanel.prototype.beforeShow, {
+          uri: "lumine://config/install/package:something",
+        });
       });
     });
 
@@ -913,48 +885,24 @@ describe("SettingsView", function () {
   });
 
   describe("opening a search result", () => {
-    it("routes settings that live outside the Core panel", async (t) => {
+    it("routes settings that live outside the Core panel", (t) => {
       t.mock.method(settingsView, "showPanel", () => {});
       t.mock.method(settingsView, "revealSetting", () => {});
 
       settingsView.openSetting("core.themes");
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          settingsView.showPanel.mock.calls,
-          [
-            "Themes",
-            {
-              uri: "lumine://config/themes",
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(settingsView.showPanel, "Themes", {
+        uri: "lumine://config/themes",
+      });
 
       settingsView.openSetting("core.uriHandlerRegistration");
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          settingsView.showPanel.mock.calls,
-          [
-            "URI Handling",
-            {
-              uri: "lumine://config/uri-handling",
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(settingsView.showPanel, "URI Handling", {
+        uri: "lumine://config/uri-handling",
+      });
 
       settingsView.openSetting("editor.tabLength");
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          settingsView.showPanel.mock.calls,
-          [
-            "Editor",
-            {
-              uri: "lumine://config/editor",
-            },
-          ],
-        ),
-      );
+      globalThis.assertCalledWith(settingsView.showPanel, "Editor", {
+        uri: "lumine://config/editor",
+      });
     });
 
     it("persists recently opened settings across package generations", async (t) => {
@@ -978,7 +926,7 @@ describe("SettingsView", function () {
       assert.deepEqual(recentSettings.getPaths(), ["editor.fontSize", "core.closeDeletedFileTabs"]);
     });
 
-    it("expands, scrolls to, focuses, and highlights a nested setting", async (t) => {
+    it("expands, scrolls to, focuses, and highlights a nested setting", (t) => {
       const panelElement = document.createElement("div");
       const section = document.createElement("section");
       section.classList.add("sub-section", "collapsed");
@@ -1000,12 +948,7 @@ describe("SettingsView", function () {
       assert.equal(settingsView.revealSetting("example.group.enabled"), true);
       assert.ok(!section.classList.contains("collapsed"));
       assert.ok(target.classList.contains("search-settings-match"));
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          target.scrollIntoView.mock.calls,
-          [{ block: "center" }],
-        ),
-      );
+      globalThis.assertCalledWith(target.scrollIntoView, { block: "center" });
       assert.equal(document.activeElement, input);
     });
   });
@@ -1035,7 +978,7 @@ describe("SettingsView", function () {
     afterEach(() => lumine.themes.unwatchUserStylesheet());
 
     describe("when the UI theme's settings button is clicked", () => {
-      it("navigates to that theme's detail view", async () => {
+      it("navigates to that theme's detail view", () => {
         globalThis.attachToDOM(settingsView.element);
         assert.equal(isDisplayed(panel.querySelector(".dark-ui-theme-settings")), true);
 
@@ -1046,7 +989,7 @@ describe("SettingsView", function () {
     });
 
     describe("when the syntax theme's settings button is clicked", () => {
-      it("navigates to that theme's detail view", async () => {
+      it("navigates to that theme's detail view", () => {
         globalThis.attachToDOM(settingsView.element);
         assert.equal(isDisplayed(panel.querySelector(".dark-syntax-theme-settings")), true);
 
