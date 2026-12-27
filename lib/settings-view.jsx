@@ -3,13 +3,13 @@ const path = require("path");
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
-const GeneralPanel = require("./general-panel");
-const EditorPanel = require("./editor-panel");
-const GitSettingsPanel = require("./git-settings-panel");
+const GeneralPanel = require("./panels/general-panel");
+const EditorPanel = require("./panels/editor-panel");
+const GitSettingsPanel = require("./panels/git-settings-panel");
 let PackageDetailView;
 const notifyPackageError = require("./notify-error");
-const recentSettings = require("./recent-settings");
-const scopeContext = require("./scope-context");
+const recentSettings = require("./settings/recent-settings");
+const scopeContext = require("./settings/scope-context");
 
 function scopeSelectorFromURI(uri) {
   if (!uri) return null;
@@ -189,7 +189,11 @@ module.exports = class SettingsView {
     // Keep the shared settings controls ready for navigation. Load independent
     // panels only when a URI, a restored session or a click opens them.
     if (lumine.config.get("settings-view.enableSettingsSearch")) {
-      this.addCorePanel("Search", "search", () => new (require("./search-settings-panel"))(this));
+      this.addCorePanel(
+        "Search",
+        "search",
+        () => new (require("./panels/search-settings-panel"))(this),
+      );
     }
 
     this.addCorePanel("Core", "settings", () => new GeneralPanel());
@@ -197,35 +201,43 @@ module.exports = class SettingsView {
     this.addCorePanel("Git", "git-branch", () => new GitSettingsPanel());
     if (lumine.config.getSchema("core.uriHandlerRegistration").type !== "any") {
       // "feature flag" based on core support for URI handling
-      this.addCorePanel("URI Handling", "link", () => new (require("./uri-handler-panel"))());
+      this.addCorePanel(
+        "URI Handling",
+        "link",
+        () => new (require("./panels/uri-handler-panel"))(),
+      );
     }
     if (process.platform === "win32" && require("lumine").WinShell != null) {
       this.addCorePanel(
         "System",
         "device-desktop",
-        () => new (require("./system-windows-panel"))(),
+        () => new (require("./panels/system-windows-panel"))(),
       );
     }
-    this.addCorePanel("Keybindings", "keyboard", () => new (require("./keybindings-panel"))());
+    this.addCorePanel(
+      "Keybindings",
+      "keyboard",
+      () => new (require("./panels/keybindings-panel"))(),
+    );
     this.addCorePanel(
       "Packages",
       "package",
-      () => new (require("./installed-packages-panel"))(this, this.packageManager),
+      () => new (require("./panels/installed-packages-panel"))(this, this.packageManager),
     );
     this.addCorePanel(
       "Themes",
       "paintcan",
-      () => new (require("./themes-panel"))(this, this.packageManager),
+      () => new (require("./panels/themes-panel"))(this, this.packageManager),
     );
     this.addCorePanel(
       "Update",
       "cloud-download",
-      () => new (require("./updates-panel"))(this, this.packageManager),
+      () => new (require("./panels/updates-panel"))(this, this.packageManager),
     );
     this.addCorePanel(
       "Install",
       "plus",
-      () => new (require("./install-panel"))(this, this.packageManager),
+      () => new (require("./panels/install-panel"))(this, this.packageManager),
     );
 
     this.showDeferredPanel();
@@ -351,7 +363,7 @@ module.exports = class SettingsView {
       if (!options.pack.metadata) {
         options.pack.metadata = { ...options.pack };
       }
-      PackageDetailView ??= require("./package-detail-view");
+      PackageDetailView ??= require("./packages/package-detail-view");
       panel = new PackageDetailView(options.pack, this, this.packageManager, this.snippetsProvider);
     }
     if (panel) {

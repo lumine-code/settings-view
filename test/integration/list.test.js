@@ -1,6 +1,6 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const List = require("../../lib/list");
+const List = require("../../lib/controls/list");
 
 describe("List", () => {
   let list = null;

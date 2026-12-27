@@ -10,7 +10,7 @@ describe("Settings package list card ownership", () => {
     t.mock.method(lumine.application, "openWindow", async () => {});
     const pack = await lumine.packages.activatePackage("settings-view");
     root = require("node:path").join(pack.path, "lib");
-    manager = new (require(require("node:path").join(root, "package-manager")))();
+    manager = new (require(require("node:path").join(root, "catalog/package-manager")))();
     const getAvatarCacheResult = { avatar() {} };
     t.mock.method(manager, "getAvatarCache", () => getAvatarCacheResult);
     const getInstalledResult = { dev: [], core: [], user: [], git: [] };
@@ -34,7 +34,7 @@ describe("Settings package list card ownership", () => {
     it(`only shows ${moduleName} placeholders for a slow initial load`, async () => {
       const deferred = Promise.withResolvers();
       manager.getInstalled.mock.mockImplementationOnce(() => deferred.promise);
-      const Panel = require(require("node:path").join(root, moduleName));
+      const Panel = require(require("node:path").join(root, "panels", moduleName));
       const panel = new Panel(settings, manager);
       panels.push(panel);
       const { installedLoadingArea } = panel.refs;
@@ -52,7 +52,7 @@ describe("Settings package list card ownership", () => {
       assert.equal(panel.element.querySelector(".loading-area"), null);
     });
     it(`retires its actual ${moduleName} cards and copied list observers`, async (t) => {
-      const Panel = require(require("node:path").join(root, moduleName));
+      const Panel = require(require("node:path").join(root, "panels", moduleName));
       const panel = new Panel(settings, manager);
       panels.push(panel);
       globalThis.attachToDOM(panel.element);
@@ -84,7 +84,7 @@ describe("Settings package list card ownership", () => {
     const mockFailure = error;
     manager.getOutdated.mock.mockImplementation(() => Promise.reject(mockFailure));
     const report = t.mock.method(console, "error", () => {});
-    const Panel = require(require("node:path").join(root, "installed-packages-panel"));
+    const Panel = require(require("node:path").join(root, "panels/installed-packages-panel"));
     const panel = new Panel(settings, manager);
     panels.push(panel);
 
@@ -94,7 +94,7 @@ describe("Settings package list card ownership", () => {
     assert.deepEqual(panel.packages.installed, []);
   });
   it("ignores a copied pending theme configuration update after the actual panel closes", async (t) => {
-    const Panel = require(require("node:path").join(root, "themes-panel"));
+    const Panel = require(require("node:path").join(root, "panels/themes-panel"));
     const panel = new Panel(settings, manager);
     panels.push(panel);
     const update = t.mock.method(panel, "updateThemeConfig");
@@ -107,7 +107,7 @@ describe("Settings package list card ownership", () => {
     let finish;
     const mockResult = new Promise((resolve) => (finish = resolve));
     manager.getInstalled.mock.mockImplementation(() => mockResult);
-    const Panel = require(require("node:path").join(root, "themes-panel"));
+    const Panel = require(require("node:path").join(root, "panels/themes-panel"));
     const panel = new Panel(settings, manager);
     panels.push(panel);
     const notification = t.mock.method(lumine.notifications, "addError");

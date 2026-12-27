@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const { CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
-const { SelectBox } = require("./select-box");
+const { SelectBox } = require("../controls/select-box");
 
 function isSupported() {
   return ["win32", "darwin"].includes(process.platform);

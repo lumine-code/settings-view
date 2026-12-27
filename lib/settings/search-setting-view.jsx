@@ -1,8 +1,8 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { formatPackageName, Disposable, CompositeDisposable } = require("lumine");
-const { getSettingDescription } = require("./rich-description");
-const { getSettingTitle } = require("./rich-title");
+const { getSettingDescription } = require("../controls/rich-description");
+const { getSettingTitle } = require("../controls/rich-title");
 
 module.exports = class SearchSettingView {
   constructor(setting, settingsView, query = "") {

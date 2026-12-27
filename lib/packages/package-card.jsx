@@ -2,8 +2,8 @@
 /** @jsxFrag etch.Fragment */
 const { CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
-const BadgeView = require("./badge-view");
-const { SelectBox } = require("./select-box");
+const BadgeView = require("../controls/badge-view");
+const { SelectBox } = require("../controls/select-box");
 const fs = require("fs");
 const path = require("path");
 const semver = require("semver");
@@ -18,7 +18,7 @@ const {
   packageOrigin,
   packagePanelKey,
   getInstalledPackageMetadata,
-} = require("./utils");
+} = require("../utils");
 
 function escapeHtml(text) {
   return String(text).replace(

@@ -10,11 +10,11 @@ describe("SearchSettingsPanel", () => {
   beforeEach(async () => {
     const pack = await lumine.packages.activatePackage("settings-view");
     const requireActive = createRequire(path.join(pack.path, "package.json"));
-    SearchSettingsPanel = requireActive("./lib/search-settings-panel");
-    SettingsPanel = requireActive("./lib/settings-panel");
-    scopeContext = requireActive("./lib/scope-context");
+    SearchSettingsPanel = requireActive("./lib/panels/search-settings-panel");
+    SettingsPanel = requireActive("./lib/settings/settings-panel");
+    scopeContext = requireActive("./lib/settings/scope-context");
     scopeContext.setModifiedOnly(false);
-    recentSettings = requireActive("./lib/recent-settings");
+    recentSettings = requireActive("./lib/settings/recent-settings");
     // The store is a module singleton, so anything an earlier spec opened would
     // otherwise still be listed here.
     await recentSettings.clear();

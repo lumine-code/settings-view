@@ -1,7 +1,7 @@
 /** @jsx etch.dom */
 const { CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
-const SettingsPanel = require("./settings-panel");
+const SettingsPanel = require("../settings/settings-panel");
 
 module.exports = class GeneralPanel {
   constructor() {

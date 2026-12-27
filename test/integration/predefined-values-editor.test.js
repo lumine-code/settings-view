@@ -1,6 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const PredefinedValuesEditor = require("../../lib/predefined-values-editor");
+const PredefinedValuesEditor = require("../../lib/settings/predefined-values-editor");
 
 describe("PredefinedValuesEditor", () => {
   let editor;

@@ -1,7 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const KeybindingsPanel = require("../../lib/keybindings-panel");
+const KeybindingsPanel = require("../../lib/panels/keybindings-panel");
 
 describe("KeybindingsPanel", function () {
   let [keyBindings, panel] = [];

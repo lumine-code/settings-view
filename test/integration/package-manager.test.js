@@ -6,8 +6,8 @@ const fs = require("node:fs");
 const os = require("os");
 const path = require("path");
 const { BufferedProcess } = require("lumine");
-const PackageManager = require("../../lib/package-manager");
-const installation = require("../../lib/installation-tools");
+const PackageManager = require("../../lib/catalog/package-manager");
+const installation = require("../../lib/catalog/installation-tools");
 
 function removeFixture(directory) {
   fs.rmSync(directory, { recursive: true, force: true, maxRetries: 3 });

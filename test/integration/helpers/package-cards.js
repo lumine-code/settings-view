@@ -1,6 +1,6 @@
 const { beforeEach, afterEach } = require("node:test");
-const PackageCard = require("../../../lib/package-card");
-const PackageManager = require("../../../lib/package-manager");
+const PackageCard = require("../../../lib/packages/package-card");
+const PackageManager = require("../../../lib/catalog/package-manager");
 const SettingsView = require("../../../lib/settings-view");
 
 function mockPackageStatus({ mock }, { installed, disabled, hasSettings }) {

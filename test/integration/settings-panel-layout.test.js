@@ -11,8 +11,8 @@ describe("SettingsPanel scope marker layout", () => {
     const pack = await lumine.packages.activatePackage("settings-view");
     // Settings View can be generation-swapped between spec groups. Reacquire
     // its constructor and shared context from the currently active package.
-    const SettingsPanel = require(path.join(pack.path, "lib", "settings-panel"));
-    scopeContext = require(path.join(pack.path, "lib", "scope-context"));
+    const SettingsPanel = require(path.join(pack.path, "lib", "settings/settings-panel"));
+    scopeContext = require(path.join(pack.path, "lib", "settings/scope-context"));
     scopeContext.set(null);
     scopeContext.setTarget("global");
     scopeContext.setModifiedOnly(false);

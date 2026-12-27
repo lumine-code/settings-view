@@ -1,6 +1,6 @@
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { getSettingDescription } = require("../../lib/rich-description");
+const { getSettingDescription } = require("../../lib/controls/rich-description");
 
 describe("Rich descriptions", () => {
   beforeEach(() => {

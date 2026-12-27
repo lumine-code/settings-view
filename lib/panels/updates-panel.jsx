@@ -2,9 +2,9 @@
 const { CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
-const PackageCard = require("./package-card");
-const notifyPackageError = require("./notify-error");
-const { loadingDelay } = require("./utils");
+const PackageCard = require("../packages/package-card");
+const notifyPackageError = require("../notify-error");
+const { loadingDelay } = require("../utils");
 
 // Lists the installed Git packages that have a newer version available (from
 // their install receipts, not the catalog). This is its own panel rather than a

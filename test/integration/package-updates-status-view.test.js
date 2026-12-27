@@ -1,7 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { Disposable } = require("lumine");
-const PackageUpdatesStatusView = require("../../lib/package-updates-status-view");
+const PackageUpdatesStatusView = require("../../lib/packages/package-updates-status-view");
 
 describe("PackageUpdatesStatusView", function () {
   let updates;

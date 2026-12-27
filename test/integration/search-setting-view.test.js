@@ -1,6 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const SearchSettingView = require("../../lib/search-setting-view");
+const SearchSettingView = require("../../lib/settings/search-setting-view");
 
 describe("SearchSettingView", () => {
   let view;

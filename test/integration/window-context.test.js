@@ -11,7 +11,7 @@ describe("Settings rendering in editor windows", () => {
     await lumine.workspace.discardEditorWindows();
   });
   it("moves an unfinished keybinding render to the destination frame queue", async (t) => {
-    const KeybindingsPanel = require("../../lib/keybindings-panel");
+    const KeybindingsPanel = require("../../lib/panels/keybindings-panel");
     const actual = lumine.keymaps.getKeyBindings()[0];
     const bindings = Array.from({ length: 151 }, (_, index) => ({
       ...actual,

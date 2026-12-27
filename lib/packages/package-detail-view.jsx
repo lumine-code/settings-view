@@ -12,9 +12,9 @@ const PackageGrammarsView = require("./package-grammars-view");
 const PackageKeymapView = require("./package-keymap-view");
 const PackageReadmeView = require("./package-readme-view");
 const PackageSnippetsView = require("./package-snippets-view");
-const focusWithHiddenContent = require("./focus-with-hidden-content");
-const SettingsPanel = require("./settings-panel");
-const { openExternal, packageOrigin } = require("./utils");
+const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const SettingsPanel = require("../settings/settings-panel");
+const { openExternal, packageOrigin } = require("../utils");
 
 const NORMALIZE_PACKAGE_DATA_README_ERROR = "ERROR: No README data found!";
 

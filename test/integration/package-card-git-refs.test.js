@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const PackageCard = require("../../lib/package-card");
+const PackageCard = require("../../lib/packages/package-card");
 const { usePackageCards, mockPackageStatus, isDisplayed } = require("./helpers/package-cards");
 
 describe("PackageCard", () => {

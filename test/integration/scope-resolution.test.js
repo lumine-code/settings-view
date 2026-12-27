@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {
   scopeResolutionDetailsForKeyPath,
   scopeResolutionForKeyPath,
-} = require("../../lib/scope-resolution");
+} = require("../../lib/settings/scope-resolution");
 
 describe("setting scope resolution", () => {
   beforeEach(() => {

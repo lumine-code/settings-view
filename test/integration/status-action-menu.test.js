@@ -8,7 +8,7 @@ describe("settings-view status action menus", () => {
     globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("settings-view");
     const SettingsIconStatusView = require("../../lib/settings-icon-status-view");
-    const PackageUpdatesStatusView = require("../../lib/package-updates-status-view");
+    const PackageUpdatesStatusView = require("../../lib/packages/package-updates-status-view");
     const statusBar = { addRightTile: () => ({ destroy() {} }) };
     gear = new SettingsIconStatusView(statusBar);
     updates = new PackageUpdatesStatusView(statusBar, {

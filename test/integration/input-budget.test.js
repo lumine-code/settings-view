@@ -31,7 +31,7 @@ describe("Settings input budgets", () => {
   }
 
   it("checks query metadata, displays a recoverable message and preserves the complete draft", (t) => {
-    const readInput = require("../../lib/read-input"),
+    const readInput = require("../../lib/settings/read-input"),
       editor = own(lumine.workspace.buildTextEditor({ mini: true }));
     const parent = document.createElement("div");
     parent.appendChild(editor.element);
@@ -48,7 +48,7 @@ describe("Settings input budgets", () => {
   });
 
   it("refuses oversized selector commits and predefined list refreshes without losing the draft", (t) => {
-    const Editor = require("../../lib/predefined-values-editor"),
+    const Editor = require("../../lib/settings/predefined-values-editor"),
       control = own(new Editor({ values: [".source.js"] }));
     const committed = t.mock.fn();
     control.onDidCommit(committed);
@@ -66,7 +66,7 @@ describe("Settings input budgets", () => {
   });
 
   it("retires a pending setting value and preserves an oversized draft on refresh and blur", (t) => {
-    const Panel = require("../../lib/settings-panel");
+    const Panel = require("../../lib/settings/settings-panel");
     lumine.config.setSchema("budget-fixture", {
       type: "object",
       properties: { value: { type: "string", default: "default" } },
@@ -93,7 +93,7 @@ describe("Settings input budgets", () => {
   });
 
   it("clears settings search results and recovers without using a shortened query", (t) => {
-    const Panel = require("../../lib/search-settings-panel"),
+    const Panel = require("../../lib/panels/search-settings-panel"),
       panel = own(new Panel(null));
     const editor = panel.refs.searchEditor;
     guard(t, editor, 4096);
@@ -108,7 +108,7 @@ describe("Settings input budgets", () => {
   });
 
   it("retires package search presentation before any remote query is started", (t) => {
-    const Panel = require("../../lib/install-panel"),
+    const Panel = require("../../lib/panels/install-panel"),
       editor = own(lumine.workspace.buildTextEditor({ mini: true }));
     const panel = Object.create(Panel.prototype);
     panel.refs = { searchEditor: editor, browseArea: document.createElement("div") };
@@ -126,7 +126,7 @@ describe("Settings input budgets", () => {
   });
   for (const moduleName of ["themes-panel", "installed-packages-panel"]) {
     it(`retires ${moduleName} cards and counts for an unavailable query`, (t) => {
-      const Panel = require(`../../lib/${moduleName}`),
+      const Panel = require(`../../lib/panels/${moduleName}`),
         editor = own(lumine.workspace.buildTextEditor({ mini: true }));
       const panel = Object.create(Panel.prototype);
       panel.element = document.createElement("div");
@@ -148,7 +148,7 @@ describe("Settings input budgets", () => {
   }
 
   it("retires keybinding results when the complete query is unavailable", (t) => {
-    const Panel = require("../../lib/keybindings-panel"),
+    const Panel = require("../../lib/panels/keybindings-panel"),
       editor = own(lumine.workspace.buildTextEditor({ mini: true }));
     const panel = Object.create(Panel.prototype);
     panel.refs = { searchEditor: editor };

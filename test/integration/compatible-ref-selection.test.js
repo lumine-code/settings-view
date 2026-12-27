@@ -9,8 +9,8 @@ describe("Package card compatibility after selecting a ref", () => {
     const openWindowResult = Promise.resolve();
     t.mock.method(lumine.application, "openWindow", () => openWindowResult);
     await lumine.packages.activatePackage("settings-view");
-    const PackageManager = require("../../lib/package-manager");
-    const PackageCard = require("../../lib/package-card");
+    const PackageManager = require("../../lib/catalog/package-manager");
+    const PackageCard = require("../../lib/packages/package-card");
     manager = new PackageManager();
     const getAvatarCacheResult = {
       avatar: (_login, callback) => callback(null, null),

@@ -45,17 +45,17 @@ describe("settings icon constructor bootstrap", () => {
   it("loads the requested panel without evaluating unrelated package and catalog views", async () => {
     const view = await pack.mainModule.openSettingsView("lumine://config/editor");
     await conditionPromise(() => view.activePanel?.name === "Editor");
-    assert.equal(loaded("editor-panel.jsx"), true);
+    assert.equal(loaded("panels/editor-panel.jsx"), true);
     for (const file of [
-      "install-panel.jsx",
-      "themes-panel.jsx",
-      "package-detail-view.jsx",
-      "package-catalog-client.js",
+      "panels/install-panel.jsx",
+      "panels/themes-panel.jsx",
+      "packages/package-detail-view.jsx",
+      "catalog/package-catalog-client.js",
     ]) {
       assert.equal(loaded(file), false, file);
     }
     view.showPanel("Git");
-    assert.equal(loaded("git-settings-panel.jsx"), true);
+    assert.equal(loaded("panels/git-settings-panel.jsx"), true);
     const git = view.panelsByName.Git;
     view.showPanel("Editor");
     view.showPanel("Git");

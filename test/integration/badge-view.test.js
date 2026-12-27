@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const BadgeView = require("../../lib/badge-view");
+const BadgeView = require("../../lib/controls/badge-view");
 
 describe("BadgeView", function () {
   it("renders a colored dot classed by the badge type", function () {

@@ -1,22 +1,22 @@
-const readInput = require("./read-input");
+const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const { formatPackageName, CompositeDisposable, TextEditor } = require("lumine");
 
-const CollapsibleSectionPanel = require("./collapsible-section-panel");
-const focusWithHiddenContent = require("./focus-with-hidden-content");
-const PackageCard = require("./package-card");
-const notifyPackageError = require("./notify-error");
-const { SelectBox } = require("./select-box");
+const CollapsibleSectionPanel = require("../settings/collapsible-section-panel");
+const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const PackageCard = require("../packages/package-card");
+const notifyPackageError = require("../notify-error");
+const { SelectBox } = require("../controls/select-box");
 
-const List = require("./list");
-const ListView = require("./list-view");
+const List = require("../controls/list");
+const ListView = require("../controls/list-view");
 const {
   ownerFromRepository,
   packageComparatorAscending,
   packageEntryKey,
   packagePanelKey,
-} = require("./utils");
+} = require("../utils");
 
 module.exports = class ThemesPanel extends CollapsibleSectionPanel {
   static loadPackagesDelay() {

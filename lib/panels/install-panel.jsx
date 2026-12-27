@@ -1,20 +1,20 @@
-const readInput = require("./read-input");
+const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
 /** @jsxFrag etch.Fragment */
 const path = require("path");
 const etch = require("@lumine-code/etch");
-const gitHubUrlInfo = require("./github-url-info");
-const focusWithHiddenContent = require("./focus-with-hidden-content");
+const gitHubUrlInfo = require("../catalog/github-url-info");
+const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
 
-const installation = require("./installation-tools");
+const installation = require("../catalog/installation-tools");
 const { cloneUrlForRepository, parsePackageSource } = installation.source;
 
 const { CompositeDisposable, Disposable, TextEditor } = require("lumine");
 
-const PackageCard = require("./package-card");
-const notifyPackageError = require("./notify-error");
-const { loadingDelay, openExternal, packageOrigin } = require("./utils");
-const { normalizeCatalogSource } = require("./package-catalog-client");
+const PackageCard = require("../packages/package-card");
+const notifyPackageError = require("../notify-error");
+const { loadingDelay, openExternal, packageOrigin } = require("../utils");
+const { normalizeCatalogSource } = require("../catalog/package-catalog-client");
 
 const PackageNameRegex = /config\/install\/(?:package|theme):([a-z0-9-_]+)/i;
 
@@ -309,7 +309,7 @@ module.exports = class InstallPanel {
       const url = new URL(uri);
       if (url.searchParams.has("source")) {
         if (url.searchParams.getAll("source").length !== 1) return null;
-        return require("./install-uri")(url.searchParams.get("source"));
+        return require("../catalog/install-uri")(url.searchParams.get("source"));
       }
     } catch {
       return null;

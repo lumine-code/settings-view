@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const stopCommandPropagation = require("../../lib/stop-command-propagation");
+const stopCommandPropagation = require("../../lib/controls/stop-command-propagation");
 
 describe("Settings scrollbar navigation activity", () => {
   it("signals owned viewport commands without observing arbitrary keyboard input", (t) => {

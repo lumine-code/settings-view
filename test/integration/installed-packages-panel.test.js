@@ -5,8 +5,8 @@ const tick = require("../../spec/helpers/test-timers")();
 const path = require("path");
 
 const fs = require("node:fs");
-const InstalledPackagesPanel = require("../../lib/installed-packages-panel");
-const PackageManager = require("../../lib/package-manager");
+const InstalledPackagesPanel = require("../../lib/panels/installed-packages-panel");
+const PackageManager = require("../../lib/catalog/package-manager");
 const SettingsView = require("../../lib/settings-view");
 
 describe("InstalledPackagesPanel", function () {

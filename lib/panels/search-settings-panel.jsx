@@ -1,14 +1,14 @@
-const readInput = require("./read-input");
+const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
-const stopCommandPropagation = require("./stop-command-propagation");
+const stopCommandPropagation = require("../controls/stop-command-propagation");
 const { TextEditor, CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
-const CollapsibleSectionPanel = require("./collapsible-section-panel");
-const focusWithHiddenContent = require("./focus-with-hidden-content");
-const SearchSettingView = require("./search-setting-view");
-const recentSettings = require("./recent-settings");
-const scopeContext = require("./scope-context");
-const bindModifiedFilter = require("./modified-filter");
+const CollapsibleSectionPanel = require("../settings/collapsible-section-panel");
+const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const SearchSettingView = require("../settings/search-setting-view");
+const recentSettings = require("../settings/recent-settings");
+const scopeContext = require("../settings/scope-context");
+const bindModifiedFilter = require("../settings/modified-filter");
 
 const MODIFIED_TOKEN = /(?:^|\s)@modified(?=\s|$)/gi;
 

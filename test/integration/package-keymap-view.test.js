@@ -1,6 +1,6 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const PackageKeymapView = require("../../lib/package-keymap-view");
+const PackageKeymapView = require("../../lib/packages/package-keymap-view");
 let view;
 
 describe("PackageKeymapView", () => {

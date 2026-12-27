@@ -1,6 +1,6 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const gitHubUrlInfo = require("../../lib/github-url-info");
+const gitHubUrlInfo = require("../../lib/catalog/github-url-info");
 
 describe("github-url-info", () => {
   describe("fromUrl", () => {

@@ -2,11 +2,11 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const tick = require("../../spec/helpers/test-timers")();
 
-const SettingsPanel = require("../../lib/settings-panel");
-const PredefinedValuesEditor = require("../../lib/predefined-values-editor");
-const scopeContext = require("../../lib/scope-context");
-const { forElement: selectBoxForElement } = require("../../lib/select-box");
-const { getSettingTitle } = require("../../lib/rich-title");
+const SettingsPanel = require("../../lib/settings/settings-panel");
+const PredefinedValuesEditor = require("../../lib/settings/predefined-values-editor");
+const scopeContext = require("../../lib/settings/scope-context");
+const { forElement: selectBoxForElement } = require("../../lib/controls/select-box");
+const { getSettingTitle } = require("../../lib/controls/rich-title");
 
 describe("SettingsPanel", () => {
   let settingsPanel = null;

@@ -1,8 +1,8 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const UpdatesPanel = require("../../lib/updates-panel");
-const PackageManager = require("../../lib/package-manager");
+const UpdatesPanel = require("../../lib/panels/updates-panel");
+const PackageManager = require("../../lib/catalog/package-manager");
 const SettingsView = require("../../lib/settings-view");
 
 describe("UpdatesPanel", () => {
@@ -129,7 +129,7 @@ describe("Settings Updates panel ownership", () => {
   it("publishes a pending Git check to the replacement Settings tab", async (t) => {
     globalThis.attachToDOM(lumine.workspace.getElement());
     const pack = await lumine.packages.activatePackage("settings-view");
-    const Manager = require(path.join(pack.path, "lib", "package-manager"));
+    const Manager = require(path.join(pack.path, "lib", "catalog/package-manager"));
     const name = "updates-owner-fixture";
     const latestSha = "b".repeat(40);
     const installed = {

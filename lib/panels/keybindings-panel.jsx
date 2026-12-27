@@ -1,6 +1,6 @@
-const readInput = require("./read-input");
+const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
-const stopCommandPropagation = require("./stop-command-propagation");
+const stopCommandPropagation = require("../controls/stop-command-propagation");
 const {
   formatPackageName,
   AnimationFrame,
@@ -11,7 +11,7 @@ const {
 } = require("lumine");
 const etch = require("@lumine-code/etch");
 const path = require("path");
-const focusWithHiddenContent = require("./focus-with-hidden-content");
+const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
 
 module.exports = class KeybindingsPanel {
   static synchronousRenderLimit() {

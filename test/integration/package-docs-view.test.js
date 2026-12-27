@@ -2,7 +2,7 @@ const { describe, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 
-const PackageDocsView = require("../../lib/package-docs-view");
+const PackageDocsView = require("../../lib/packages/package-docs-view");
 
 describe("PackageDocsView", () => {
   let view = null;

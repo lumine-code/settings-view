@@ -16,7 +16,9 @@ describe("Snippet Copy serialization", () => {
     extension = ".json";
     entry = { name: "Fraction", selector: ".source.latex", prefix: "frac", body: "fraction" };
     const pack = await lumine.packages.activatePackage("settings-view");
-    const PackageSnippetsView = require(path.join(pack.path, "lib", "package-snippets-view"));
+    const PackageSnippetsView = require(
+      path.join(pack.path, "lib", "packages/package-snippets-view"),
+    );
     const service = {
       bundledSnippetsLoaded: () => true,
       onDidLoadSnippets: () => new Disposable(),

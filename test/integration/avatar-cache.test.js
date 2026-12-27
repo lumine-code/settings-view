@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const AvatarCache = require("../../lib/avatar-cache");
+const AvatarCache = require("../../lib/catalog/avatar-cache");
 
 describe("AvatarCache", () => {
   let cache;

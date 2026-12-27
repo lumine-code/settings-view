@@ -1,6 +1,6 @@
 const { describe, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const PackageReadmeView = require("../../lib/package-readme-view");
+const PackageReadmeView = require("../../lib/packages/package-readme-view");
 
 describe("PackageReadmeView", () => {
   let view = null;

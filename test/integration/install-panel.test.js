@@ -1,7 +1,7 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const InstallPanel = require("../../lib/install-panel");
-const PackageManager = require("../../lib/package-manager");
+const InstallPanel = require("../../lib/panels/install-panel");
+const PackageManager = require("../../lib/catalog/package-manager");
 const SettingsView = require("../../lib/settings-view");
 
 let packageManager;

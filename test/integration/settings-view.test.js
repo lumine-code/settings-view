@@ -5,7 +5,7 @@ const path = require("path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { createRequire } = require("node:module");
-const PackageManager = require("../../lib/package-manager");
+const PackageManager = require("../../lib/catalog/package-manager");
 let scopeContext;
 
 const wait = timeoutPromise;
@@ -21,10 +21,10 @@ describe("SettingsView", function () {
     lumine.config.set("settings-view.enableSettingsSearch", false);
     requireActive = createRequire(path.join(pack.path, "package.json"));
     main = pack.mainModule;
-    scopeContext = requireActive("./lib/scope-context");
+    scopeContext = requireActive("./lib/settings/scope-context");
     scopeContext.setTarget("global");
     scopeContext.setModifiedOnly(false);
-    recentSettings = requireActive("./lib/recent-settings");
+    recentSettings = requireActive("./lib/settings/recent-settings");
     // `openSetting` records into a module singleton, so specs below would
     // otherwise seed the Search panel for every later spec in the run.
     await recentSettings.clear();
@@ -805,7 +805,7 @@ describe("SettingsView", function () {
       });
 
       it("passes the URI to a pane's beforeShow() method on settings view initialization", async (t) => {
-        const InstallPanel = requireActive("./lib/install-panel");
+        const InstallPanel = requireActive("./lib/panels/install-panel");
         t.mock.method(InstallPanel.prototype, "beforeShow", () => {});
 
         settingsView = await lumine.workspace.open("lumine://config/install/package:something");
@@ -826,7 +826,7 @@ describe("SettingsView", function () {
       });
 
       it("passes the URI to a pane's beforeShow() method after initialization", async (t) => {
-        const InstallPanel = requireActive("./lib/install-panel");
+        const InstallPanel = requireActive("./lib/panels/install-panel");
         t.mock.method(InstallPanel.prototype, "beforeShow", () => {});
 
         settingsView = await lumine.workspace.open("lumine://config");
@@ -909,7 +909,9 @@ describe("SettingsView", function () {
       await lumine.packages.deactivatePackage("settings-view");
       const pack = await lumine.packages.activatePackage("settings-view");
       const requireCurrent = createRequire(path.join(pack.path, "package.json"));
-      assert.deepEqual(requireCurrent("./lib/recent-settings").getPaths(), ["editor.fontSize"]);
+      assert.deepEqual(requireCurrent("./lib/settings/recent-settings").getPaths(), [
+        "editor.fontSize",
+      ]);
     });
 
     it("records the setting as recently opened, most recent first", async (t) => {
@@ -924,7 +926,7 @@ describe("SettingsView", function () {
     });
 
     it("reveals an inherited search result even when its panel was filtered", () => {
-      const SettingsPanel = requireActive("./lib/settings-panel");
+      const SettingsPanel = requireActive("./lib/settings/settings-panel");
       const panel = new SettingsPanel({ namespace: "editor" });
       settingsView.panelsByName.Example = panel;
       settingsView.activePanel = { name: "Example", options: {} };

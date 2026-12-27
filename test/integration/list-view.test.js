@@ -1,7 +1,7 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const List = require("../../lib/list");
-const ListView = require("../../lib/list-view");
+const List = require("../../lib/controls/list");
+const ListView = require("../../lib/controls/list-view");
 
 describe("ListView", () => {
   let [list, view, container] = [];

@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const packageFiles = require("../../lib/package-files");
+const packageFiles = require("../../lib/packages/package-files");
 
 test("package listings sort without regard to case and preserve exact extension selection", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "settings-docs-"));

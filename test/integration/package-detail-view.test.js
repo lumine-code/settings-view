@@ -4,8 +4,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const PackageDetailView = require("../../lib/package-detail-view");
-const PackageManager = require("../../lib/package-manager");
+const PackageDetailView = require("../../lib/packages/package-detail-view");
+const PackageManager = require("../../lib/catalog/package-manager");
 const SettingsView = require("../../lib/settings-view");
 
 describe("PackageDetailView", function () {

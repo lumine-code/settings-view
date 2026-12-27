@@ -11,11 +11,11 @@ const assert = require("node:assert/strict");
 
 const path = require("path");
 const fs = require("fs");
-const PackageDetailView = require("../../lib/package-detail-view");
-const PackageManager = require("../../lib/package-manager");
+const PackageDetailView = require("../../lib/packages/package-detail-view");
+const PackageManager = require("../../lib/catalog/package-manager");
 const SettingsView = require("../../lib/settings-view");
-const PackageKeymapView = require("../../lib/package-keymap-view");
-const PackageSnippetsView = require("../../lib/package-snippets-view");
+const PackageKeymapView = require("../../lib/packages/package-keymap-view");
+const PackageSnippetsView = require("../../lib/packages/package-snippets-view");
 
 const { Disposable } = require("lumine");
 

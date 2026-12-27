@@ -2,9 +2,9 @@ const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const tick = require("../../spec/helpers/test-timers")();
 
-const GeneralPanel = require("../../lib/general-panel");
-const scopeContext = require("../../lib/scope-context");
-const { forElement: selectBoxForElement } = require("../../lib/select-box");
+const GeneralPanel = require("../../lib/panels/general-panel");
+const scopeContext = require("../../lib/settings/scope-context");
+const { forElement: selectBoxForElement } = require("../../lib/controls/select-box");
 
 describe("GeneralPanel", () => {
   let panel = null;

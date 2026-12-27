@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const PackageCatalogClient = require("../../lib/package-catalog-client");
+const PackageCatalogClient = require("../../lib/catalog/package-catalog-client");
 const { GIT_CONCURRENCY, normalizeCatalogSource, TaskQueue } = PackageCatalogClient;
 
 const SHA_1 = "1111111111111111111111111111111111111111";

@@ -5,8 +5,8 @@ const fs = require("fs");
 
 const CSON = require("@lumine-code/season");
 
-const PackageManager = require("../../lib/package-manager");
-const ThemesPanel = require("../../lib/themes-panel");
+const PackageManager = require("../../lib/catalog/package-manager");
+const ThemesPanel = require("../../lib/panels/themes-panel");
 const wait = timeoutPromise;
 
 describe("ThemesPanel", function () {
