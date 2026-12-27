@@ -636,6 +636,12 @@
       flex: 1;
       min-width: 372px; /* magic number: fit the Settings, Uninstall and Disable button */
       overflow: auto;
+
+      /* Scroll the form and its mini editors together without promoting long card lists. */
+      &:has(> .settings-panel) {
+        min-width: 0;
+        will-change: scroll-position;
+      }
     }
   }
 

@@ -21,6 +21,18 @@ describe("Settings View scrollbar presentation", () => {
     if (view && !view.destroyed) await view.destroy();
   });
 
+  it("keeps hover local to the rows and reserves scroll layers for settings forms", () => {
+    for (const name of ["Core", "Editor", "Packages"]) {
+      view.showPanel(name);
+      const panel = view.panelsByName[name].element;
+      assert.equal(panel.dataset.scrollHoverScope, "local");
+      assert.equal(
+        getComputedStyle(panel).willChange.includes("scroll-position"),
+        name !== "Packages",
+      );
+    }
+  });
+
   it("uses transient overlays without a separator or reserved gutter in the center", (t) => {
     assert.equal(view.element.dataset.scrollbarKind, "panel");
     const panels = view.element.querySelector(".panels > .panels-item");

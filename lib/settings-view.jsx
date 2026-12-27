@@ -620,6 +620,9 @@ module.exports = class SettingsView {
     }
 
     if (!this.refs.panels.contains(panel.element)) {
+      // Cards and setting rows own their hover styles. Toggling hover on the
+      // whole panel during a scroll would restyle every installed package.
+      panel.element.dataset.scrollHoverScope = "local";
       // Connect a newly built subtree while it is hidden. Custom elements can
       // otherwise force layout as each one connects, all inside the sidebar's
       // click handler. `show()` restores the panel before the next paint.
