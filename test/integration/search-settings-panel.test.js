@@ -2,7 +2,7 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const path = require("node:path");
-let SearchSettingsPanel, recentSettings, scopeContext;
+let SearchSettingsPanel, SettingsPanel, recentSettings, scopeContext;
 
 describe("SearchSettingsPanel", () => {
   let searchSettingsPanel;
@@ -11,7 +11,9 @@ describe("SearchSettingsPanel", () => {
     const pack = await lumine.packages.activatePackage("settings-view");
     const requireActive = createRequire(path.join(pack.path, "package.json"));
     SearchSettingsPanel = requireActive("./lib/search-settings-panel");
+    SettingsPanel = requireActive("./lib/settings-panel");
     scopeContext = requireActive("./lib/scope-context");
+    scopeContext.setModifiedOnly(false);
     recentSettings = requireActive("./lib/recent-settings");
     // The store is a module singleton, so anything an earlier spec opened would
     // otherwise still be listed here.
@@ -21,6 +23,7 @@ describe("SearchSettingsPanel", () => {
 
   afterEach(() => {
     searchSettingsPanel.destroy();
+    scopeContext.setModifiedOnly(false);
     scopeContext.set(null);
     scopeContext.setTarget("global");
   });
@@ -143,6 +146,47 @@ describe("SearchSettingsPanel", () => {
       );
     });
 
+    it("shares the selection across existing, reloaded and newly created panels and Search", (t) => {
+      const search = searchSettingsPanel;
+      const makePanel = (namespace) => {
+        const panel = new SettingsPanel({ namespace });
+        t.after(() => panel.destroy());
+        return panel;
+      };
+      const selected = (panel) =>
+        panel.element.querySelector(".settings-modified-filters .selected").textContent;
+      const editor = makePanel("editor");
+      const core = makePanel("core");
+      search.refs.searchEditor.setText("editor: font");
+      search.matchSettings();
+      editor.element.querySelector(".settings-modified-filter").click();
+      assert.equal(selected(core), "Modified");
+      assert.equal(selected(search), "Modified");
+      assert.equal(search.refs.searchEditor.getText(), "@modified editor: font");
+      const pack = makePanel("settings-view");
+      core.reload();
+      assert.equal(selected(core), "Modified");
+      assert.equal(selected(pack), "Modified");
+      assert.ok(pack.element.querySelector(".modified-only"));
+      pack.element.querySelector(".settings-all-filter").click();
+      assert.equal(selected(editor), "All");
+      assert.equal(selected(search), "All");
+      assert.equal(search.refs.searchEditor.getText(), "editor: font");
+      search.refs.searchEditor.setText("editor: @modified font");
+      search.matchSettings();
+      assert.equal(selected(pack), "Modified");
+      assert.equal(selected(core), "Modified");
+      const lateSearch = new SearchSettingsPanel(null);
+      t.after(() => lateSearch.destroy());
+      assert.equal(selected(lateSearch), "Modified");
+      assert.equal(lateSearch.refs.searchEditor.getText(), "@modified");
+      search.clearSearch();
+      assert.equal(selected(lateSearch), "All");
+      assert.equal(selected(core), "All");
+      assert.equal(selected(editor), "All");
+      assert.equal(selected(pack), "All");
+    });
+
     it("combines Modified with text and category filters and updates when scope changes", async (t) => {
       const panel = searchSettingsPanel;
       const paths = () => panel.searchResults.map((view) => view.setting.path);
@@ -163,9 +207,14 @@ describe("SearchSettingsPanel", () => {
       );
       lumine.config.set("editor.tabLength", undefined);
       lumine.config.set("editor.tabLength", 5, { local: true, scopeSelector: ".source.python" });
-      panel.refs.modifiedFilter.click();
+      const modified = panel.refs.modificationGroup.querySelector(".settings-modified-filter");
+      const all = panel.refs.modificationGroup.querySelector(".settings-all-filter");
+      assert.equal(all.getAttribute("aria-pressed"), "true");
+      modified.click();
+      modified.click();
+      assert.equal(panel.refs.searchEditor.getText(), "@modified");
       assert.deepEqual(paths(), ["editor.fontSize"]);
-      assert.equal(panel.refs.modifiedFilter.getAttribute("aria-pressed"), "true");
+      assert.equal(modified.getAttribute("aria-pressed"), "true");
       panel.refs.packagesFilter.click();
       assert.deepEqual(paths(), []);
       panel.refs.searchEditor.setText("editor: @modified font");
@@ -178,7 +227,10 @@ describe("SearchSettingsPanel", () => {
       await t.waitFor(() => assert.deepEqual(paths(), ["editor.tabLength"]));
       lumine.config.unset("editor.tabLength", { local: true, scopeSelector: ".source.python" });
       await t.waitFor(() => assert.deepEqual(paths(), []));
-      panel.refs.modifiedFilter.click();
+      all.click();
+      assert.ok(all.classList.contains("selected"));
+      assert.equal(modified.getAttribute("aria-pressed"), "false");
+      assert.equal(panel.activeFilter, "packages");
       assert.equal(panel.refs.searchEditor.getText(), "editor:");
       assert.equal(panel.searchState, "initial");
     });

@@ -8,6 +8,7 @@ const focusWithHiddenContent = require("./focus-with-hidden-content");
 const SearchSettingView = require("./search-setting-view");
 const recentSettings = require("./recent-settings");
 const scopeContext = require("./scope-context");
+const bindModifiedFilter = require("./modified-filter");
 
 const MODIFIED_TOKEN = /(?:^|\s)@modified(?=\s|$)/gi;
 
@@ -44,7 +45,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       }),
     );
     const refreshModified = () => {
-      if (!this.modifiedOnly || this.element.style.display === "none") return;
+      if (!scopeContext.getModifiedOnly() || this.element.style.display === "none") return;
       clearTimeout(this.refreshTimer);
       this.refreshTimer = setTimeout(() => this.matchSettings(), 0);
     };
@@ -82,7 +83,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       }),
     );
 
-    this.updateSearchState("initial");
+    if (!scopeContext.getModifiedOnly()) this.updateSearchState("initial");
   }
 
   focus() {
@@ -96,7 +97,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.element.style.display = "";
     // Opening a setting leaves this panel and comes back to it, so the list is
     // stale by the time it is shown again.
-    if (this.modifiedOnly) this.matchSettings();
+    if (scopeContext.getModifiedOnly()) this.matchSettings();
     else if (this.searchState === "initial") this.renderRecentSettings();
   }
 
@@ -137,10 +138,10 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
                 ref="filterGroup"
                 className="btn-group search-settings-filters"
                 role="group"
-                aria-label="Filter settings"
+                aria-label="Filter settings by category"
               >
                 <button ref="allFilter" type="button" className="btn selected">
-                  All
+                  All Categories
                 </button>
                 <button ref="coreFilter" type="button" className="btn">
                   Core
@@ -153,9 +154,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
                 </button>
               </div>
 
-              <button type="button" className="btn" ref="modifiedFilter" aria-pressed="false">
-                Modified
-              </button>
+              <div ref="modificationGroup" />
             </div>
             <div
               ref="searchStatus"
@@ -185,17 +184,6 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     const clearHandler = () => this.clearSearch();
     this.refs.clearButton.addEventListener("click", clearHandler);
 
-    const toggleModified = () => {
-      const text = readInput(this.refs.searchEditor);
-      if (text === null) return;
-      const next = this.parseQuery(text).modified
-        ? text.replace(MODIFIED_TOKEN, "").trim()
-        : ("@modified " + text).trim();
-      this.refs.searchEditor.setText(next);
-      this.matchSettings();
-    };
-    this.refs.modifiedFilter.addEventListener("click", toggleModified);
-
     const filterHandler = (event) => {
       const button = event.target.closest("[data-search-filter]");
       if (button) this.setFilter(button.dataset.searchFilter);
@@ -203,7 +191,16 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.refs.filterGroup.addEventListener("click", filterHandler);
 
     return new CompositeDisposable(
-      new Disposable(() => this.refs.modifiedFilter.removeEventListener("click", toggleModified)),
+      bindModifiedFilter(this.refs.modificationGroup, (modified) => {
+        const text = readInput(this.refs.searchEditor);
+        // A query edit also changes the shared selection. Avoid rewriting the
+        // text or moving the caret when this search was the source.
+        if (text === null || this.parseQuery(text).modified === modified) return;
+        this.refs.searchEditor.setText(
+          modified ? ("@modified " + text).trim() : text.replace(MODIFIED_TOKEN, "").trim(),
+        );
+        this.matchSettings();
+      }),
       new Disposable(() => this.refs.clearButton.removeEventListener("click", clearHandler)),
       new Disposable(() => this.refs.filterGroup.removeEventListener("click", filterHandler)),
     );
@@ -288,9 +285,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
   filterSettings(text) {
     const { searchTerm, filter, modified } = this.parseQuery(text);
-    this.modifiedOnly = modified;
-    this.refs.modifiedFilter.classList.toggle("selected", modified);
-    this.refs.modifiedFilter.setAttribute("aria-pressed", String(modified));
+    scopeContext.setModifiedOnly(modified);
     if (!searchTerm && !modified) {
       this.updateSearchState("initial");
       return [];
@@ -420,7 +415,9 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   }
 
   renderResults(filteredRanks, query) {
-    const visibleRanks = this.modifiedOnly ? filteredRanks : filteredRanks.slice(0, MAX_RESULTS);
+    const visibleRanks = scopeContext.getModifiedOnly()
+      ? filteredRanks
+      : filteredRanks.slice(0, MAX_RESULTS);
     for (const setting of visibleRanks) {
       const searchView = new SearchSettingView(setting, this.settingsView, query);
       this.refs.searchResults.appendChild(searchView.element);
@@ -428,7 +425,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     }
 
     let label = query;
-    if (this.modifiedOnly) {
+    if (scopeContext.getModifiedOnly()) {
       const target = scopeContext.getTarget() === "window" ? "This window" : "Global";
       const scope = scopeContext.get() || "Default (*)";
       label = [target, scope, query].filter(Boolean).join(" · ");
@@ -460,7 +457,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       this.renderRecentSettings();
       this.refs.searchStatus.textContent =
         "Type a setting name, description, or configuration key to begin.";
-    } else if (state === "empty" && this.modifiedOnly) {
+    } else if (state === "empty" && scopeContext.getModifiedOnly()) {
       this.refs.searchStatus.textContent = `No modified settings found for “${query}”.`;
     } else if (state === "empty") {
       this.refs.searchStatus.textContent = `No settings found for “${query}”. Try fewer words or another category.`;

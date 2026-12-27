@@ -1384,6 +1384,11 @@
   margin: 0;
 }
 
+.settings-view .settings-modified-filters {
+  display: inline-flex;
+  flex: none;
+}
+
 .settings-view .settings-modified-empty,
 .settings-view .modified-only .control-group:not(:has(.scope-override-toggle:checked)) {
   display: none;

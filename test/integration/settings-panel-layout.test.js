@@ -15,6 +15,7 @@ describe("SettingsPanel scope marker layout", () => {
     scopeContext = require(path.join(pack.path, "lib", "scope-context"));
     scopeContext.set(null);
     scopeContext.setTarget("global");
+    scopeContext.setModifiedOnly(false);
     lumine.config.setSchema("settings-layout", {
       type: "object",
       properties: {
@@ -44,6 +45,7 @@ describe("SettingsPanel scope marker layout", () => {
     settingsPanel = null;
     scopeContext?.set(null);
     scopeContext?.setTarget("global");
+    scopeContext?.setModifiedOnly(false);
     wrapper?.remove();
     await lumine.packages.deactivatePackage("settings-view");
   });
@@ -52,11 +54,19 @@ describe("SettingsPanel scope marker layout", () => {
     const find = (key) =>
       wrapper.querySelector('.control-group[data-setting-key="settings-layout.' + key + '"]');
     const filter = wrapper.querySelector(".settings-modified-filter");
+    const all = wrapper.querySelector(".settings-all-filter");
+    assert.equal(all.parentElement, filter.parentElement);
+    assert.ok(all.parentElement.classList.contains("btn-group"));
+    assert.ok(all.classList.contains("selected"));
+    assert.equal(filter.getAttribute("aria-pressed"), "false");
     const empty = wrapper.querySelector(".settings-modified-empty");
     const visible = (el) => getComputedStyle(el).display !== "none";
     const toggle = find("nested.title").querySelector(".scope-override-toggle");
     toggle.click();
     filter.click();
+    filter.click();
+    assert.ok(filter.classList.contains("selected"));
+    assert.equal(all.getAttribute("aria-pressed"), "false");
     assert.equal(visible(find("title")), false);
     assert.equal(visible(find("nested")), true);
     assert.equal(visible(empty), false);
@@ -67,7 +77,9 @@ describe("SettingsPanel scope marker layout", () => {
     toggle.click();
     assert.equal(visible(find("nested")), false);
     assert.equal(visible(empty), true);
-    filter.click();
+    all.click();
+    assert.ok(all.classList.contains("selected"));
+    assert.equal(filter.getAttribute("aria-pressed"), "false");
     assert.equal(visible(find("title")), true);
     assert.equal(visible(empty), false);
   });

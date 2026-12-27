@@ -23,6 +23,7 @@ describe("SettingsView", function () {
     main = pack.mainModule;
     scopeContext = requireActive("./lib/scope-context");
     scopeContext.setTarget("global");
+    scopeContext.setModifiedOnly(false);
     recentSettings = requireActive("./lib/recent-settings");
     // `openSetting` records into a module singleton, so specs below would
     // otherwise seed the Search panel for every later spec in the run.
@@ -262,12 +263,16 @@ describe("SettingsView", function () {
       assert.deepEqual(newSettingsView.activePanel, { name: "Themes", options: {} });
     });
 
-    it("remembers the selected scope", () => {
+    it("remembers the selected scope and modification filter", () => {
       scopeContext.set(".source.python");
+      scopeContext.setModifiedOnly(true);
       const state = settingsView.serialize();
+      scopeContext.setModifiedOnly(false);
       const newSettingsView = main.createSettingsView(state);
       assert.equal(scopeContext.get(), ".source.python");
       assert.ok(newSettingsView.getURI().includes("scope=.source.python"));
+      assert.equal(scopeContext.getModifiedOnly(), true);
+      scopeContext.setModifiedOnly(false);
       newSettingsView.destroy();
     });
 

@@ -34,9 +34,17 @@ module.exports = class SettingsView {
     return "settings-view:main";
   }
 
-  constructor({ uri, packageManager, snippetsProvider, activePanel, scopeSelector } = {}) {
+  constructor({
+    uri,
+    packageManager,
+    snippetsProvider,
+    activePanel,
+    scopeSelector,
+    modifiedOnly,
+  } = {}) {
     this.uri = uri;
     scopeContext.set(scopeSelector ?? scopeSelectorFromURI(uri) ?? null);
+    if (modifiedOnly != null) scopeContext.setModifiedOnly(modifiedOnly);
     this.packageManager = packageManager;
     this.snippetsProvider = snippetsProvider;
     this.deferredPanel = activePanel;
@@ -244,6 +252,7 @@ module.exports = class SettingsView {
       activePanel: this.activePanel != null ? this.activePanel : this.deferredPanel,
       uri: this.uri,
       scopeSelector: scopeContext.get(),
+      modifiedOnly: scopeContext.getModifiedOnly(),
     };
   }
 
@@ -521,7 +530,7 @@ module.exports = class SettingsView {
 
     const filtered = target.closest(".modified-only");
     if (filtered && !target.querySelector(".scope-override-toggle:checked")) {
-      filtered.querySelector(".settings-modified-filter").click();
+      scopeContext.setModifiedOnly(false);
     }
 
     let collapsedParent = target.closest(".sub-section.collapsed");

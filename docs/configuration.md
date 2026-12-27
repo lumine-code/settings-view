@@ -16,9 +16,9 @@ Settings that apply to the entire application are unavailable locally, with an e
 
 ### Finding modified settings
 
-Select **Modified** beside the scope field to show only checked settings in that panel. Changing the scope or switching to the current window updates the list. Turn the filter off to see inherited settings again.
+Choose **All** or **Modified** beside the scope field. The selection applies across Core, Editor, Git, package settings and Search. **Modified** shows only settings with an explicit override. Changing the scope or switching to the current window updates the list. Select **All** to see inherited settings again.
 
-In Search, select **Modified** or type `@modified` to list explicit settings for the current scope and target across panels. Combine it with a category or search text, such as `editor: @modified` or `@modified font`. Values inherited from another scope and project settings alone do not count as modifications.
+In Search, typing `@modified` selects **Modified** everywhere. Removing the token switches all panels back to **All**. Combine it with a category or search text, such as `editor: @modified` or `@modified font`. Values inherited from another scope and project settings alone do not count as modifications.
 
 ## The config file
 
