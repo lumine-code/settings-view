@@ -12,7 +12,7 @@ Each greyed-out setting shows the value it inherits. Check the box to its left t
 
 Clearing a text or list field saves an empty string or list. A blank numeric field returns to its last valid value. Use the override checkbox to reset any of these fields.
 
-Settings that apply to the entire application are unavailable locally, with an explanation beside the control. Theme selection, package installation and system integration panels continue to make global changes. Existing commands that write settings without requesting a local override also retain their global behavior.
+In window mode, a circle with a slash replaces the override checkbox for settings that can only be changed globally. Hover over the icon for an explanation. Theme selection, package installation and system integration panels continue to make global changes. Existing commands that write settings without requesting a local override also retain their global behavior.
 
 ### Finding modified settings
 

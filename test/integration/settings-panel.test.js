@@ -10,6 +10,8 @@ const { getSettingTitle } = require("../../lib/controls/rich-title");
 
 describe("SettingsPanel", () => {
   let settingsPanel = null;
+  const editorTooltips = (element) =>
+    lumine.tooltips.findTooltips(element.closest(".editor-container"));
 
   beforeEach(() => {
     scopeContext.set(null);
@@ -369,9 +371,10 @@ describe("SettingsPanel", () => {
 
     it("has a tooltip showing the default value", () => {
       const hazEditor = settingsPanel.element.querySelector('[id="foo.haz"]');
-      const tooltips = lumine.tooltips.findTooltips(hazEditor);
+      const tooltips = editorTooltips(hazEditor);
       assert.equal(tooltips.length, 1);
       const { title } = tooltips[0].options;
+      assert.equal(hazEditor.getModel().getText(), "haz");
       assert.equal(title(), "Default: haz");
     });
 
@@ -392,8 +395,8 @@ describe("SettingsPanel", () => {
     // Regression test for #783
     it("allows 0 to be a default", () => {
       const zeroEditor = settingsPanel.element.querySelector('[id="foo.testZero"]');
-      assert.equal(zeroEditor.getModel().getText(), "");
-      assert.equal(zeroEditor.getModel().getPlaceholderText(), "Default: 0");
+      assert.equal(zeroEditor.getModel().getText(), "0");
+      assert.ok(!zeroEditor.getModel().getPlaceholderText());
 
       assert.equal(settingsPanel.getDefault("foo.testZero"), 0);
       assert.equal(settingsPanel.isDefault("foo.testZero"), true);
@@ -432,8 +435,8 @@ describe("SettingsPanel", () => {
           includeTitle: false,
         });
         const tabLengthEditor = settingsPanel.element.querySelector('[id="editor.tabLength"]');
-        assert.equal(tabLengthEditor.getModel().getText(), "");
-        assert.equal(tabLengthEditor.getModel().getPlaceholderText(), "Default: 4");
+        assert.equal(tabLengthEditor.getModel().getText(), "4");
+        assert.equal(tabLengthEditor.getModel().isReadOnly(), true);
       });
 
       it("allows the scoped setting to be changed to its normal default if the unscoped value is different", () => {
@@ -445,8 +448,7 @@ describe("SettingsPanel", () => {
           includeTitle: false,
         });
         const tabLengthEditor = settingsPanel.element.querySelector('[id="editor.tabLength"]');
-        assert.equal(tabLengthEditor.getModel().getText(), "");
-        assert.equal(tabLengthEditor.getModel().getPlaceholderText(), "Default: 8");
+        assert.equal(tabLengthEditor.getModel().getText(), "8");
 
         // This is the unscoped default, but it differs from the current unscoped value
         settingsPanel.set("editor.tabLength", 2);
@@ -461,8 +463,7 @@ describe("SettingsPanel", () => {
           includeTitle: false,
         });
         const tabLengthEditor = settingsPanel.element.querySelector('[id="editor.tabLength"]');
-        assert.equal(tabLengthEditor.getModel().getText(), "");
-        assert.equal(tabLengthEditor.getModel().getPlaceholderText(), "Default: 4");
+        assert.equal(tabLengthEditor.getModel().getText(), "4");
 
         // This is the unscoped default, but it differs from the scoped default
         settingsPanel.set("editor.tabLength", 2);
@@ -712,13 +713,14 @@ describe("SettingsPanel", () => {
     });
 
     describe("commaValueArray", () => {
-      it("shows an empty array default in the placeholder and tooltip", () => {
+      it("leaves an empty array blank without a placeholder or empty tooltip", () => {
         const editor = settingsPanel.element.querySelector('[id="foo.commaValueArray"]');
-        assert.equal(editor.getModel().getPlaceholderText(), "Default: ");
+        assert.equal(editor.getModel().getText(), "");
+        assert.ok(!editor.getModel().getPlaceholderText());
 
-        const tooltips = lumine.tooltips.findTooltips(editor);
+        const tooltips = editorTooltips(editor);
         assert.equal(tooltips.length, 1);
-        assert.equal(tooltips[0].options.title(), "Default: ");
+        assert.equal(tooltips[0].options.title(), null);
       });
 
       it("comma in value is escaped", () => {
@@ -888,7 +890,7 @@ describe("SettingsPanel", () => {
         '[id="scope-transition.tabLength"]',
       );
       const tabLengthEditor = tabLengthElement.getModel();
-      const tabLengthTooltip = lumine.tooltips.findTooltips(tabLengthElement)[0];
+      const tabLengthTooltip = editorTooltips(tabLengthElement)[0];
       const toggleTooltip = lumine.tooltips.findTooltips(toggle)[0];
       const pickerElement = settingsPanel.element.querySelector(".settings-scope-editor");
       const picker = PredefinedValuesEditor.forElement(pickerElement);
@@ -901,7 +903,7 @@ describe("SettingsPanel", () => {
       assert.equal(toggleTooltip.options.title, toggle.dataset.tooltip);
       assert.equal(value.checked, true);
       assert.equal(value.disabled, true);
-      assert.equal(tabLengthEditor.getPlaceholderText(), "Default: 2");
+      assert.equal(tabLengthEditor.getText(), "2");
       assert.equal(tabLengthEditor.isReadOnly(), true);
       assert.equal(tabLengthTooltip.options.title(), "Default: 2");
 
@@ -929,9 +931,9 @@ describe("SettingsPanel", () => {
       assert.ok(group.classList.contains("scope-inherited"));
       assert.equal(value.checked, false);
       assert.equal(value.disabled, true);
-      assert.equal(tabLengthEditor.getPlaceholderText(), "Default: 4");
+      assert.equal(tabLengthEditor.getText(), "4");
       assert.equal(tabLengthEditor.isReadOnly(), true);
-      assert.equal(tabLengthTooltip.options.title(), "Default: 4");
+      assert.equal(tabLengthTooltip.options.title(), "Inherited: 4");
 
       picker.setText("*");
       lumine.commands.dispatch(picker.editor.element, "core:confirm");
@@ -950,7 +952,7 @@ describe("SettingsPanel", () => {
         settingsPanel.element.querySelector('[id="scope-transition.tabLength"]'),
         tabLengthElement,
       );
-      assert.equal(tabLengthEditor.getPlaceholderText(), "Default: 2");
+      assert.equal(tabLengthEditor.getText(), "2");
       assert.equal(tabLengthEditor.isReadOnly(), true);
       assert.equal(tabLengthTooltip.options.title(), "Default: 2");
     });
@@ -1033,6 +1035,31 @@ describe("SettingsPanel", () => {
     });
   });
 
+  it("shows inherited Ignored Names as read-only text in both targets", () => {
+    const name = "core.ignoredNames";
+    lumine.config.set(name, undefined);
+    settingsPanel = new SettingsPanel({ namespace: "core" });
+    const element = settingsPanel.element.querySelector('[id="core.ignoredNames"]');
+    const editor = element.getModel();
+    const [tooltip] = editorTooltips(element);
+    assert.equal(editor.getText(), lumine.config.getSchema(name).default.join(", "));
+    assert.ok(!editor.getPlaceholderText());
+    assert.equal(editor.isReadOnly(), true);
+
+    lumine.config.set(name, [".git", "*.dwl", "tmp,cache"]);
+    const globalText = editor.getText();
+    assert.equal(globalText, ".git, *.dwl, tmp\\,cache");
+
+    scopeContext.setTarget("window");
+    assert.equal(editor.getText(), globalText);
+    assert.ok(!editor.getPlaceholderText());
+    assert.equal(editor.isReadOnly(), true);
+    assert.equal(tooltip.getTitle(), `Global: ${globalText}`);
+    lumine.config.set(name, ["*.log"]);
+    assert.equal(editor.getText(), "*.log");
+    assert.equal(lumine.config.inspect(name, { local: true }).hasOverride, false);
+  });
+
   describe("window-local settings", () => {
     const namespace = "window-settings";
     const key = (name) => `${namespace}.${name}`;
@@ -1084,8 +1111,8 @@ describe("SettingsPanel", () => {
       assert.equal(toggleFor("size").checked, true);
       toggleFor("size").click();
       assert.equal(lumine.config.inspect(key("size")).hasOverride, false);
-      assert.equal(editorFor("size").getText(), "");
-      assert.equal(editorFor("size").getPlaceholderText(), "Default: 12");
+      assert.equal(editorFor("size").getText(), "12");
+      assert.equal(editorFor("size").isReadOnly(), true);
       assert.equal(lumine.config.inspect(key("size"), language).overrideValue, 16);
       assert.equal(
         lumine.config.inspect(key("size"), { ...language, local: true }).overrideValue,
@@ -1103,7 +1130,7 @@ describe("SettingsPanel", () => {
         editor.setText("");
         settingsPanel.flushPendingChanges();
         assert.deepEqual(lumine.config.inspect(key(name)).overrideValue, empty);
-        assert.equal(editor.getPlaceholderText(), "");
+        assert.ok(!editor.getPlaceholderText());
         assert.equal(toggleFor(name).checked, true);
       }
     });
@@ -1151,7 +1178,8 @@ describe("SettingsPanel", () => {
     it("uses explicit override presence and reveals the latest global value when unchecked", () => {
       lumine.config.set(key("size"), 24);
       scopeContext.setTarget("window");
-      assert.equal(editorFor("size").getPlaceholderText(), "Default: 24");
+      assert.equal(editorFor("size").getText(), "24");
+      assert.equal(editorFor("size").isReadOnly(), true);
       setOverride("size", true);
       assert.equal(toggleFor("size").checked, true);
       assert.equal(editorFor("size").getText(), "24");
@@ -1162,18 +1190,19 @@ describe("SettingsPanel", () => {
       setOverride("size", false);
       assert.equal(lumine.config.get(key("size")), 30);
       assert.equal(toggleFor("size").checked, false);
-      assert.equal(editorFor("size").getPlaceholderText(), "Default: 30");
+      assert.equal(editorFor("size").getText(), "30");
+      assert.equal(editorFor("size").isReadOnly(), true);
     });
 
     it("shows original global values and clears the matching local override on a global write", () => {
       lumine.config.set(key("size"), 24);
       lumine.config.set(key("size"), 40, { local: true });
       assert.equal(editorFor("size").getText(), "24");
-      assert.equal(groupFor("size").querySelector(".setting-local-override").hidden, false);
+      assert.equal(groupFor("size").querySelector(".setting-local-override"), null);
       settingsPanel.set(key("size"), 28);
       assert.equal(lumine.config.get(key("size")), 28);
       assert.equal(lumine.config.inspect(key("size"), { local: true }).hasOverride, false);
-      assert.equal(groupFor("size").querySelector(".setting-local-override").hidden, true);
+      assert.equal(editorFor("size").getText(), "28");
     });
 
     it("keeps local base and scoped overrides separate from global scoped declarations", () => {
@@ -1182,7 +1211,9 @@ describe("SettingsPanel", () => {
       scopeContext.setTarget("window");
       scopeContext.set(".source.js");
       assert.equal(toggleFor("size").checked, false);
-      assert.equal(editorFor("size").getPlaceholderText(), "Default: 16");
+      assert.equal(editorFor("size").getText(), "16");
+      const [tooltip] = editorTooltips(editorFor("size").element);
+      assert.equal(tooltip.getTitle(), "Inherited: 16");
       setOverride("size", true);
       settingsPanel.set(key("size"), 32);
       lumine.config.set(key("size"), 36, { local: true, scopeSelector: ".source.python" });
@@ -1191,6 +1222,9 @@ describe("SettingsPanel", () => {
       assert.equal(lumine.config.get(key("size"), { scope: ["source.js"] }), 16);
       assert.equal(lumine.config.get(key("size"), { scope: ["source.python"] }), 36);
       assert.equal(lumine.config.get(key("size")), 20);
+      scopeContext.set(".source.css");
+      assert.equal(editorFor("size").getText(), "20");
+      assert.equal(tooltip.getTitle(), "Inherited: 20");
       assert.equal(
         lumine.config.inspect(key("size"), { scopeSelector: ".source.js", local: false })
           .overrideValue,
@@ -1285,6 +1319,7 @@ describe("SettingsPanel", () => {
       );
       radio.checked = true;
       radio.dispatchEvent(new Event("change"));
+      assert.equal(lumine.tooltips.findTooltips(radio)[0].getTitle(), "Global: one");
       const names = editorFor("names");
       names.setText("two, three");
       tick(names.getBuffer().getStoppedChangingDelay());
@@ -1301,14 +1336,21 @@ describe("SettingsPanel", () => {
       }
     });
 
-    it("disables global-only settings including inherited parent restrictions", () => {
+    it("explains global-only settings on the icon, including parent restrictions", () => {
+      lumine.config.set(key("nested.value"), "saved");
       scopeContext.setTarget("window");
+      assert.equal(editorFor("nested.value").getText(), "saved");
+      assert.equal(groupFor("nested").querySelector(":scope > .setting-local-unavailable"), null);
       for (const name of ["globalOnly", "nested.value"]) {
         assert.equal(editorFor(name).isReadOnly(), true);
         assert.equal(toggleFor(name).disabled, true);
-        const reason = groupFor(name).querySelector(".setting-local-unavailable");
-        assert.equal(reason.hidden, false);
-        assert.equal(reason.textContent, "This setting can only be changed globally.");
+        const icon = groupFor(name).querySelector(".setting-local-unavailable");
+        assert.equal(icon.hidden, false);
+        assert.equal(icon.textContent, "");
+        assert.equal(icon.getAttribute("role"), "img");
+        const reason = "This setting can only be changed globally.";
+        assert.ok(icon.getAttribute("aria-label").includes(reason));
+        assert.equal(lumine.tooltips.findTooltips(icon)[0].getTitle(), reason);
       }
       scopeContext.setTarget("global");
       assert.equal(toggleFor("globalOnly").disabled, false);

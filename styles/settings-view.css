@@ -978,6 +978,19 @@
   text-align: left;
 }
 
+.tooltip.settings-value-tooltip .tooltip-inner {
+  max-width: min(36em, 90vw);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.4;
+
+  code {
+    color: var(--tooltip-text-key-color);
+    background-color: var(--tooltip-background-key-color);
+  }
+}
+
 /* Overrides
    TODO: Refactor + cleanup */
 
@@ -1299,22 +1312,17 @@
 
 .settings-view .settings-heading-row > .settings-scope-control {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   column-gap: inherit;
-  flex: 1 1 220px;
-  min-width: 220px;
-  max-width: 520px;
+  flex: 1 1 340px;
+  min-width: 0;
+  max-width: 640px;
   margin-left: auto;
 }
 
 .settings-view input.settings-target-checkbox[type="checkbox"] {
   margin: 0;
-}
-
-.settings-view .setting-local-unavailable,
-.settings-view .setting-local-override {
-  margin-top: 6px;
 }
 
 .settings-view .predefined-values-editor {
@@ -1365,7 +1373,8 @@
 }
 
 .settings-view .settings-scope-error {
-  grid-column: 2;
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
   margin-top: 6px;
 }
 
@@ -1378,15 +1387,28 @@
 }
 
 /* Scope controls belong inside the panel, including compact themes and docks. */
-.settings-view .settings-panel .section-body {
+.settings-view .settings-panel .section-body:has(.scope-override-toggle) {
   padding-left: var(--settings-scope-gutter);
 }
 
-.settings-view .scope-has-toggle > .scope-override-toggle {
+.settings-view .scope-has-toggle > :is(.scope-override-toggle, .setting-local-unavailable) {
   position: absolute;
   top: 3px;
   left: calc(-1 * var(--settings-scope-gutter) - var(--scope-indent, 0px));
   margin: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.settings-view .setting-local-unavailable {
+  display: flex;
+  cursor: not-allowed;
+
+  &::before {
+    margin: 0;
+  }
 }
 
 .settings-view .settings-modified-filters {
@@ -1434,6 +1456,20 @@
 
 .settings-view .scope-inherited > .controls {
   opacity: 0.55;
+
+  /* The whole row is already dimmed. Use the same input palette for both fields. */
+  .select-box.form-control:disabled,
+  lumine-text-editor[mini].scope-inherited-control {
+    opacity: 1;
+    color: var(--text-color);
+    background-color: var(--input-background-color);
+    border-color: var(--input-border-color);
+    box-shadow: none;
+  }
+
+  .scope-inherited-control .line span {
+    color: inherit;
+  }
 }
 
 .settings-view .scope-inherited-control {
