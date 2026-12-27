@@ -73,8 +73,8 @@ describe("GeneralPanel", () => {
     setValueForId("core.int", "");
     setValueForId("core.float", "");
 
-    assert.equal(lumine.config.get("core.int"), undefined);
-    assert.equal(lumine.config.get("core.float"), undefined);
+    assert.equal(lumine.config.get("core.int"), 90);
+    assert.equal(lumine.config.get("core.float"), 89.2);
   });
 
   it("matches config SelectBox popup font sizes to their triggers", () => {

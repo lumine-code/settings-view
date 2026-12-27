@@ -72,6 +72,9 @@ describe("Settings input budgets", () => {
       properties: { value: { type: "string", default: "default" } },
     });
     const panel = own(new Panel({ namespace: "budget-fixture", includeTitle: false }));
+    const toggle = panel.element.querySelector(".scope-override-toggle");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
     const element = panel.element.querySelector('[id="budget-fixture.value"]'),
       editor = element.getModel();
     editor.setText("pending");

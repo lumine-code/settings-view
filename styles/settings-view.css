@@ -1384,46 +1384,28 @@
   margin: 0;
 }
 
-.settings-view .scope-has-toggle > .scope-resolution-indicator {
-  position: absolute;
-  top: 3px;
-  left: calc(-1 * var(--settings-scope-gutter) - var(--scope-indent, 0px));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-
-  &::before {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--scope-resolution-color);
-    content: "";
-  }
-}
-
-.settings-view .scope-override-toggle[hidden],
-.settings-view .scope-resolution-indicator[hidden] {
+.settings-view .settings-modified-empty,
+.settings-view .modified-only .control-group:not(:has(.scope-override-toggle:checked)) {
   display: none;
 }
 
-.settings-view input.scope-override-toggle[type="checkbox"],
-.settings-view .scope-resolution-indicator {
+.settings-view
+  .modified-only
+  .section-body:not(:has(.scope-override-toggle:checked))
+  > .settings-modified-empty {
+  display: block;
+}
+
+.settings-view input.scope-override-toggle[type="checkbox"] {
   --scope-resolution-color: var(--scope-resolution-base-color);
 
-  &.scope-resolution-base {
-    --scope-resolution-color: var(--scope-resolution-base-color);
-  }
   &.scope-resolution-grammar {
     --scope-resolution-color: var(--scope-resolution-grammar-color);
   }
   &.scope-resolution-syntax {
     --scope-resolution-color: var(--scope-resolution-syntax-color);
   }
-}
 
-.settings-view input.scope-override-toggle[type="checkbox"] {
   background-color: color-mix(
     in srgb,
     var(--scope-resolution-color) 35%,

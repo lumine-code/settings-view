@@ -8,7 +8,17 @@ Core covers application-wide behavior, while Editor covers text editing, fonts, 
 
 Configuration pages have a checkbox immediately to the left of the scope field. Leave it unchecked to save changes globally in your config file and share them with every window. Check it to edit temporary overrides only in the current window. Its tooltip explains the two modes. The scope field chooses the selector independently of this edit target.
 
+Each greyed-out setting shows the value it inherits. Check the box to its left to copy that value into the selected scope and enable editing. The checkbox stays checked even when the value equals the default. For example, checking Font Size at 14 keeps it at 14 if a later release changes the default. Uncheck the box to inherit again. Removing a base setting preserves its language and syntax overrides.
+
+Clearing a text or list field saves an empty string or list. A blank numeric field returns to its last valid value. Use the override checkbox to reset any of these fields.
+
 Settings that apply to the entire application are unavailable locally, with an explanation beside the control. Theme selection, package installation and system integration panels continue to make global changes. Existing commands that write settings without requesting a local override also retain their global behavior.
+
+### Finding modified settings
+
+Select **Modified** beside the scope field to show only checked settings in that panel. Changing the scope or switching to the current window updates the list. Turn the filter off to see inherited settings again.
+
+In Search, select **Modified** or type `@modified` to list explicit settings for the current scope and target across panels. Combine it with a category or search text, such as `editor: @modified` or `@modified font`. Values inherited from another scope and project settings alone do not count as modifications.
 
 ## The config file
 
@@ -71,8 +81,6 @@ Any setting can be stored under a scope selector. Packages decide whether they r
 ### The scope selector
 
 Every configuration page has an editable scope field beside its heading, wrapping below it when the panel is narrow. An empty field means Default and edits the base values; enter a custom selector or use the field's arrow to choose a known selector from the list.
-
-An inherited setting is grey and has an unchecked override checkbox. Checking it copies the inherited value into the selected target and selector; unchecking it removes only that override. With the window checkbox checked, base settings also have an override checkbox.
 
 Each setting's checkbox also shows how the owning package reads it: grey means `base`, green means `grammar`, and purple means the full `syntax` scope at a position. This is descriptive metadata; Config still permits a scoped value for every key.
 

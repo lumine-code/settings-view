@@ -18,10 +18,17 @@
     flex: none;
   }
 
+  .search-settings-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ui-spacing);
+    margin-top: var(--ui-spacing);
+  }
+
   .search-settings-filters {
     display: flex;
     flex-wrap: wrap;
-    margin-top: var(--ui-spacing);
 
     .btn {
       flex: 0 0 auto;

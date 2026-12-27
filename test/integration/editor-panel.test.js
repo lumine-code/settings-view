@@ -83,9 +83,9 @@ describe("EditorPanel", function () {
     setValueForId("editor.object.int", "");
     setValueForId("editor.object.string", "");
 
-    assert.equal(lumine.config.get("editor.string"), undefined);
-    assert.equal(lumine.config.get("editor.object.int"), undefined);
-    assert.equal(lumine.config.get("editor.object.string"), undefined);
+    assert.equal(lumine.config.get("editor.string"), "");
+    assert.equal(lumine.config.get("editor.object.int"), 9);
+    assert.equal(lumine.config.get("editor.object.string"), "");
   });
 
   it("does not save the config value until it has been changed to a new value", function (t) {
@@ -113,6 +113,10 @@ describe("EditorPanel", function () {
   it("only adds editors for arrays when all the values in the array are strings", function () {
     assert.equal(getValueForId("editor.simpleArray"), "a, b, c");
     assert.equal(getValueForId("editor.complexArray"), undefined);
+    assert.equal(
+      panel.element.querySelector('.scope-override-toggle[data-setting-key="editor.complexArray"]'),
+      null,
+    );
 
     setValueForId("editor.simpleArray", "a, d");
 

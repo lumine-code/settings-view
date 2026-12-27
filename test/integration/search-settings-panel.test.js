@@ -2,7 +2,7 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const path = require("node:path");
-let SearchSettingsPanel, recentSettings;
+let SearchSettingsPanel, recentSettings, scopeContext;
 
 describe("SearchSettingsPanel", () => {
   let searchSettingsPanel;
@@ -11,6 +11,7 @@ describe("SearchSettingsPanel", () => {
     const pack = await lumine.packages.activatePackage("settings-view");
     const requireActive = createRequire(path.join(pack.path, "package.json"));
     SearchSettingsPanel = requireActive("./lib/search-settings-panel");
+    scopeContext = requireActive("./lib/scope-context");
     recentSettings = requireActive("./lib/recent-settings");
     // The store is a module singleton, so anything an earlier spec opened would
     // otherwise still be listed here.
@@ -20,6 +21,8 @@ describe("SearchSettingsPanel", () => {
 
   afterEach(() => {
     searchSettingsPanel.destroy();
+    scopeContext.set(null);
+    scopeContext.setTarget("global");
   });
 
   describe("handleSettingsString", () => {
@@ -140,9 +143,75 @@ describe("SearchSettingsPanel", () => {
       );
     });
 
+    it("combines Modified with text and category filters and updates when scope changes", async (t) => {
+      const panel = searchSettingsPanel;
+      const paths = () => panel.searchResults.map((view) => view.setting.path);
+      const keys = ["fontSize", "tabLength"];
+      panel.settingsSchema = {
+        editor: {
+          type: "object",
+          properties: Object.fromEntries(
+            keys.map((name) => [name, lumine.config.getSchema("editor." + name)]),
+          ),
+        },
+      };
+      scopeContext.set(null);
+      scopeContext.setTarget("global");
+      lumine.config.set(
+        "editor.fontSize",
+        lumine.config.inspect("editor.fontSize").editableInheritedValue,
+      );
+      lumine.config.set("editor.tabLength", undefined);
+      lumine.config.set("editor.tabLength", 5, { local: true, scopeSelector: ".source.python" });
+      panel.refs.modifiedFilter.click();
+      assert.deepEqual(paths(), ["editor.fontSize"]);
+      assert.equal(panel.refs.modifiedFilter.getAttribute("aria-pressed"), "true");
+      panel.refs.packagesFilter.click();
+      assert.deepEqual(paths(), []);
+      panel.refs.searchEditor.setText("editor: @modified font");
+      panel.matchSettings();
+      assert.deepEqual(paths(), ["editor.fontSize"]);
+      panel.refs.searchEditor.setText("@modified editor:");
+      panel.matchSettings();
+      scopeContext.set(".source.python");
+      scopeContext.setTarget("window");
+      await t.waitFor(() => assert.deepEqual(paths(), ["editor.tabLength"]));
+      lumine.config.unset("editor.tabLength", { local: true, scopeSelector: ".source.python" });
+      await t.waitFor(() => assert.deepEqual(paths(), []));
+      panel.refs.modifiedFilter.click();
+      assert.equal(panel.refs.searchEditor.getText(), "editor:");
+      assert.equal(panel.searchState, "initial");
+    });
+
+    it("filters nested declarations without including their parents or inherited values", () => {
+      const schema = {
+        feature: {
+          type: "object",
+          properties: {
+            group: {
+              type: "object",
+              properties: {
+                enabled: { type: "boolean" },
+                label: { type: "string" },
+                hidden: { type: "boolean", hidden: true },
+                inherited: { type: "string" },
+              },
+            },
+          },
+        },
+      };
+      const stored = { feature: { group: { enabled: false, label: "", hidden: true } } };
+      assert.deepEqual(
+        searchSettingsPanel.collectSettings(schema, stored).map((setting) => setting.path),
+        ["feature.group.enabled", "feature.group.label"],
+      );
+      assert.deepEqual(searchSettingsPanel.collectSettings(schema, {}), []);
+    });
+
     it("supports case-insensitive namespace prefixes", () => {
       assert.deepEqual(searchSettingsPanel.parseQuery("Editor: font size"), {
         filter: "editor",
+        modified: false,
         searchTerm: "font size",
       });
     });
@@ -151,6 +220,7 @@ describe("SearchSettingsPanel", () => {
       searchSettingsPanel.activeFilter = "packages";
       assert.deepEqual(searchSettingsPanel.parseQuery("spell check"), {
         filter: "packages",
+        modified: false,
         searchTerm: "spell check",
       });
     });

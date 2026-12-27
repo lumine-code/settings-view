@@ -48,6 +48,30 @@ describe("SettingsPanel scope marker layout", () => {
     await lumine.packages.deactivatePackage("settings-view");
   });
 
+  it("filters nested groups live and reports an empty scope", () => {
+    const find = (key) =>
+      wrapper.querySelector('.control-group[data-setting-key="settings-layout.' + key + '"]');
+    const filter = wrapper.querySelector(".settings-modified-filter");
+    const empty = wrapper.querySelector(".settings-modified-empty");
+    const visible = (el) => getComputedStyle(el).display !== "none";
+    const toggle = find("nested.title").querySelector(".scope-override-toggle");
+    toggle.click();
+    filter.click();
+    assert.equal(visible(find("title")), false);
+    assert.equal(visible(find("nested")), true);
+    assert.equal(visible(empty), false);
+    scopeContext.setTarget("window");
+    assert.equal(visible(find("nested")), false);
+    assert.equal(visible(empty), true);
+    scopeContext.setTarget("global");
+    toggle.click();
+    assert.equal(visible(find("nested")), false);
+    assert.equal(visible(empty), true);
+    filter.click();
+    assert.equal(visible(find("title")), true);
+    assert.equal(visible(empty), false);
+  });
+
   function expectMarkerInsideControlsGutter(marker, group) {
     const panelRect = settingsPanel.element.getBoundingClientRect();
     const markerRect = marker.getBoundingClientRect();
@@ -65,7 +89,7 @@ describe("SettingsPanel scope marker layout", () => {
     { name: "larger interface fonts", padding: 24, fontSize: 18 },
     { name: "unpadded language settings", padding: 0, fontSize: 13 },
   ]) {
-    it(`keeps resolution markers and override controls inside ${name}`, () => {
+    it(`keeps override controls aligned inside ${name}`, () => {
       settingsPanel.element.style.padding = `${padding}px`;
       settingsPanel.element.style.fontSize = `${fontSize}px`;
       const groups = ["title", "nested.title"].map((key) =>
@@ -74,14 +98,13 @@ describe("SettingsPanel scope marker layout", () => {
         ),
       );
       const markerRects = groups.map((group) => {
-        const indicator = group.querySelector(":scope > .scope-resolution-indicator");
-        assert.equal(indicator.hidden, false);
-        return expectMarkerInsideControlsGutter(indicator, group);
+        const toggle = group.querySelector(":scope > .scope-override-toggle");
+        assert.equal(toggle.hidden, false);
+        return expectMarkerInsideControlsGutter(toggle, group);
       });
 
       scopeContext.set(".source.js");
       groups.forEach((group, index) => {
-        assert.equal(group.querySelector(":scope > .scope-resolution-indicator").hidden, true);
         const toggle = group.querySelector(":scope > .scope-override-toggle");
         assert.equal(toggle.hidden, false);
         const toggleRect = expectMarkerInsideControlsGutter(toggle, group);

@@ -10,7 +10,7 @@ Fork of [pulsar-edit/pulsar](https://github.com/pulsar-edit/pulsar) (`packages/s
 - **Package management**: install, uninstall, and update packages.
 - **Theme management**: install, uninstall, and switch between UI and syntax themes.
 - **Keybinding browser**: view all active keybindings in one place.
-- **Settings search**: find individual settings by name across every panel, with the ones you opened most recently listed first.
+- **Settings search**: find settings across panels, filter by modified values, and revisit recently opened settings.
 - **Status bar integration**: open settings from the status bar, choose a settings panel from its context menu, and see when package updates are available.
 
 ![Find installed Jupyter packages in the package manager.](.github/demo.png)

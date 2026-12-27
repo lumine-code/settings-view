@@ -918,6 +918,19 @@ describe("SettingsView", function () {
       assert.deepEqual(recentSettings.getPaths(), ["editor.fontSize", "core.closeDeletedFileTabs"]);
     });
 
+    it("reveals an inherited search result even when its panel was filtered", () => {
+      const SettingsPanel = requireActive("./lib/settings-panel");
+      const panel = new SettingsPanel({ namespace: "editor" });
+      settingsView.panelsByName.Example = panel;
+      settingsView.activePanel = { name: "Example", options: {} };
+      lumine.config.set("editor.tabLength", undefined);
+      const filter = panel.element.querySelector(".settings-modified-filter");
+      filter.click();
+      assert.equal(filter.getAttribute("aria-pressed"), "true");
+      assert.equal(settingsView.revealSetting("editor.tabLength"), true);
+      assert.equal(filter.getAttribute("aria-pressed"), "false");
+    });
+
     it("expands, scrolls to, focuses, and highlights a nested setting", (t) => {
       const panelElement = document.createElement("div");
       const section = document.createElement("section");

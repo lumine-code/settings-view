@@ -7,6 +7,9 @@ const CollapsibleSectionPanel = require("./collapsible-section-panel");
 const focusWithHiddenContent = require("./focus-with-hidden-content");
 const SearchSettingView = require("./search-setting-view");
 const recentSettings = require("./recent-settings");
+const scopeContext = require("./scope-context");
+
+const MODIFIED_TOKEN = /(?:^|\s)@modified(?=\s|$)/gi;
 
 const CORE_NAMESPACES = new Set(["core", "editor", "git"]);
 const MAX_RESULTS = 100;
@@ -39,6 +42,17 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       recentSettings.onDidChange(() => {
         if (this.searchState === "initial") this.renderRecentSettings();
       }),
+    );
+    const refreshModified = () => {
+      if (!this.modifiedOnly || this.element.style.display === "none") return;
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = setTimeout(() => this.matchSettings(), 0);
+    };
+    this.subscriptions.add(
+      scopeContext.onDidChange(refreshModified),
+      scopeContext.onDidChangeTarget(refreshModified),
+      lumine.config.onDidChangeConfiguration(refreshModified),
+      lumine.packages.onDidActivateInitialPackages(refreshModified),
     );
     this.subscriptions.add(this.handleEvents());
     this.subscriptions.add(this.handlePanelEvents());
@@ -82,10 +96,12 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.element.style.display = "";
     // Opening a setting leaves this panel and comes back to it, so the list is
     // stale by the time it is shown again.
-    if (this.searchState === "initial") this.renderRecentSettings();
+    if (this.modifiedOnly) this.matchSettings();
+    else if (this.searchState === "initial") this.renderRecentSettings();
   }
 
   destroy() {
+    clearTimeout(this.refreshTimer);
     this.subscriptions.dispose();
     this.clearSearchResults();
     this.clearRecentSettings();
@@ -116,26 +132,31 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
               />
             </div>
 
-            <div
-              ref="filterGroup"
-              className="btn-group search-settings-filters"
-              role="group"
-              aria-label="Filter settings"
-            >
-              <button ref="allFilter" type="button" className="btn selected">
-                All
-              </button>
-              <button ref="coreFilter" type="button" className="btn">
-                Core
-              </button>
-              <button ref="editorFilter" type="button" className="btn">
-                Editor
-              </button>
-              <button ref="packagesFilter" type="button" className="btn">
-                Packages
+            <div className="search-settings-filter-row">
+              <div
+                ref="filterGroup"
+                className="btn-group search-settings-filters"
+                role="group"
+                aria-label="Filter settings"
+              >
+                <button ref="allFilter" type="button" className="btn selected">
+                  All
+                </button>
+                <button ref="coreFilter" type="button" className="btn">
+                  Core
+                </button>
+                <button ref="editorFilter" type="button" className="btn">
+                  Editor
+                </button>
+                <button ref="packagesFilter" type="button" className="btn">
+                  Packages
+                </button>
+              </div>
+
+              <button type="button" className="btn" ref="modifiedFilter" aria-pressed="false">
+                Modified
               </button>
             </div>
-
             <div
               ref="searchStatus"
               className="search-settings-status text-subtle"
@@ -164,6 +185,17 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     const clearHandler = () => this.clearSearch();
     this.refs.clearButton.addEventListener("click", clearHandler);
 
+    const toggleModified = () => {
+      const text = readInput(this.refs.searchEditor);
+      if (text === null) return;
+      const next = this.parseQuery(text).modified
+        ? text.replace(MODIFIED_TOKEN, "").trim()
+        : ("@modified " + text).trim();
+      this.refs.searchEditor.setText(next);
+      this.matchSettings();
+    };
+    this.refs.modifiedFilter.addEventListener("click", toggleModified);
+
     const filterHandler = (event) => {
       const button = event.target.closest("[data-search-filter]");
       if (button) this.setFilter(button.dataset.searchFilter);
@@ -171,6 +203,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.refs.filterGroup.addEventListener("click", filterHandler);
 
     return new CompositeDisposable(
+      new Disposable(() => this.refs.modifiedFilter.removeEventListener("click", toggleModified)),
       new Disposable(() => this.refs.clearButton.removeEventListener("click", clearHandler)),
       new Disposable(() => this.refs.filterGroup.removeEventListener("click", filterHandler)),
     );
@@ -180,8 +213,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     if (this.refs.searchEditor.getBuffer().getLength()) {
       this.refs.searchEditor.setText("");
     }
-    this.clearSearchResults();
-    this.updateSearchState("initial");
+    this.matchSettings();
     this.focus();
   }
 
@@ -200,6 +232,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   }
 
   matchSettings() {
+    clearTimeout(this.refreshTimer);
     this.clearSearchResults();
     const text = readInput(this.refs.searchEditor);
     if (text === null) {
@@ -207,12 +240,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       this.refs.searchStatus.textContent = "Search is unavailable until the query is shortened.";
       return;
     }
-    const query = text.trim();
-    if (!query) {
-      this.updateSearchState("initial");
-      return;
-    }
-    this.filterSettings(query);
+    this.filterSettings(text.trim());
   }
 
   // `etch.destroy` detaches on the next animation frame, so the container has to
@@ -259,17 +287,30 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   }
 
   filterSettings(text) {
-    const { searchTerm, filter } = this.parseQuery(text);
-    if (!searchTerm) {
+    const { searchTerm, filter, modified } = this.parseQuery(text);
+    this.modifiedOnly = modified;
+    this.refs.modifiedFilter.classList.toggle("selected", modified);
+    this.refs.modifiedFilter.setAttribute("aria-pressed", String(modified));
+    if (!searchTerm && !modified) {
       this.updateSearchState("initial");
       return [];
     }
 
-    const rankedResults = this.collectSettings(this.settingsSchema).filter((setting) => {
+    // Inspect the exact target once. Resolving each key separately would clone
+    // the user's configuration for every setting on each keystroke.
+    const overrides = modified
+      ? (lumine.config.inspect(null, {
+          local: scopeContext.getTarget() === "window",
+          scopeSelector: scopeContext.get(),
+        }).overrideValue ?? {})
+      : undefined;
+    const rankedResults = this.collectSettings(this.settingsSchema, overrides).filter((setting) => {
       if (filter === "all") return true;
       if (filter === "packages") return !CORE_NAMESPACES.has(setting.namespace);
       return setting.namespace === filter;
     });
+
+    if (!searchTerm) return this.renderResults(rankedResults, searchTerm);
 
     for (const setting of rankedResults) {
       setting.rank = this.generateRanks(
@@ -285,35 +326,49 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   }
 
   parseQuery(text) {
-    const prefix = /^(core|editor|packages):\s*/i.exec(text);
-    if (prefix) {
-      return {
-        searchTerm: text.slice(prefix[0].length).trim(),
-        filter: prefix[1].toLowerCase(),
-      };
-    }
-    return { searchTerm: text.trim(), filter: this.activeFilter };
+    const stripped = text.replace(MODIFIED_TOKEN, "").trim();
+    const prefix = /^(core|editor|packages):\s*/i.exec(stripped);
+    return {
+      modified: stripped !== text.trim(),
+      searchTerm: prefix ? stripped.slice(prefix[0].length).trim() : stripped,
+      filter: prefix ? prefix[1].toLowerCase() : this.activeFilter,
+    };
   }
 
-  collectSettings(schemaByNamespace) {
+  collectSettings(schemaByNamespace, overrides) {
     const results = [];
     for (const namespace of Object.keys(schemaByNamespace || {})) {
       const namespaceSchema = schemaByNamespace[namespace];
       if (!namespaceSchema || namespaceSchema.type !== "object") continue;
-      this.collectSchemaProperties(results, namespace, [], namespaceSchema.properties);
+      if (overrides && (!Object.hasOwn(overrides, namespace) || overrides[namespace] == null))
+        continue;
+      this.collectSchemaProperties(
+        results,
+        namespace,
+        [],
+        namespaceSchema.properties,
+        overrides?.[namespace],
+      );
     }
     return results;
   }
 
-  collectSchemaProperties(results, namespace, parentSegments, properties) {
+  collectSchemaProperties(results, namespace, parentSegments, properties, overrides) {
     for (const name of Object.keys(properties || {})) {
       const schema = properties[name];
       if (!schema || schema.hidden) continue;
+      if (
+        overrides !== undefined &&
+        (!Object.hasOwn(overrides, name) || overrides[name] === undefined)
+      )
+        continue;
+      const group = schema.type === "object" && schema.properties;
       const segments = parentSegments.concat(name);
       const path = [namespace].concat(segments).join(".");
 
       // This configuration value has no editable representation in Settings.
       if (
+        !(overrides !== undefined && group) &&
         path !== "core.customFileTypes" &&
         !(path === "core.uriHandlerRegistration" && schema.type === "any")
       ) {
@@ -326,8 +381,14 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
         });
       }
 
-      if (schema.type === "object" && schema.properties) {
-        this.collectSchemaProperties(results, namespace, segments, schema.properties);
+      if (group && (overrides === undefined || overrides[name] != null)) {
+        this.collectSchemaProperties(
+          results,
+          namespace,
+          segments,
+          schema.properties,
+          overrides?.[name],
+        );
       }
     }
   }
@@ -355,18 +416,28 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       .filter((item) => item.rank.totalScore > minimumScore)
       .sort((a, b) => b.rank.totalScore - a.rank.totalScore);
 
-    const visibleRanks = filteredRanks.slice(0, MAX_RESULTS);
+    return this.renderResults(filteredRanks, query);
+  }
+
+  renderResults(filteredRanks, query) {
+    const visibleRanks = this.modifiedOnly ? filteredRanks : filteredRanks.slice(0, MAX_RESULTS);
     for (const setting of visibleRanks) {
       const searchView = new SearchSettingView(setting, this.settingsView, query);
       this.refs.searchResults.appendChild(searchView.element);
       this.searchResults.push(searchView);
     }
 
+    let label = query;
+    if (this.modifiedOnly) {
+      const target = scopeContext.getTarget() === "window" ? "This window" : "Global";
+      const scope = scopeContext.get() || "Default (*)";
+      label = [target, scope, query].filter(Boolean).join(" · ");
+    }
     if (filteredRanks.length === 0) {
-      this.updateSearchState("empty", { query });
+      this.updateSearchState("empty", { query: label });
     } else {
       this.updateSearchState("results", {
-        query,
+        query: label,
         visibleCount: visibleRanks.length,
         totalCount: filteredRanks.length,
       });
@@ -389,6 +460,8 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       this.renderRecentSettings();
       this.refs.searchStatus.textContent =
         "Type a setting name, description, or configuration key to begin.";
+    } else if (state === "empty" && this.modifiedOnly) {
+      this.refs.searchStatus.textContent = `No modified settings found for “${query}”.`;
     } else if (state === "empty") {
       this.refs.searchStatus.textContent = `No settings found for “${query}”. Try fewer words or another category.`;
     } else if (visibleCount < totalCount) {

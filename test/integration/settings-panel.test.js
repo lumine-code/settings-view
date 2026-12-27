@@ -339,11 +339,11 @@ describe("SettingsPanel", () => {
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
-    it("ensures default stays default", () => {
+    it("keeps a value explicitly set to the default", () => {
       assert.equal(settingsPanel.getDefault("foo.haz"), "haz");
       assert.equal(settingsPanel.isDefault("foo.haz"), true);
       settingsPanel.set("foo.haz", "haz");
-      assert.equal(settingsPanel.isDefault("foo.haz"), true);
+      assert.equal(settingsPanel.isDefault("foo.haz"), false);
     });
 
     it("can be overwritten", () => {
@@ -402,7 +402,7 @@ describe("SettingsPanel", () => {
       assert.equal(settingsPanel.isDefault("foo.testZero"), false);
 
       settingsPanel.set("foo.testZero", 0);
-      assert.equal(settingsPanel.isDefault("foo.testZero"), true);
+      assert.equal(settingsPanel.isDefault("foo.testZero"), false);
     });
 
     it("selects the default choice for radio options", () => {
@@ -648,7 +648,16 @@ describe("SettingsPanel", () => {
       settingsPanel = new SettingsPanel({ namespace: "foo", includeTitle: false });
     });
 
+    function enableSetting(name) {
+      const toggle = settingsPanel.element.querySelector(
+        `.scope-override-toggle[data-setting-key="foo.${name}"]`,
+      );
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event("change"));
+    }
+
     it("prevents setting a value below the minimum", () => {
+      enableSetting("minMax");
       const minMaxEditor = settingsPanel.element.querySelector('[id="foo.minMax"]');
       minMaxEditor.getModel().setText("0");
       tick(minMaxEditor.getModel().getBuffer().getStoppedChangingDelay());
@@ -660,6 +669,7 @@ describe("SettingsPanel", () => {
     });
 
     it("prevents setting a value above the maximum", () => {
+      enableSetting("minMax");
       const minMaxEditor = settingsPanel.element.querySelector('[id="foo.minMax"]');
       minMaxEditor.getModel().setText("1000");
       tick(minMaxEditor.getModel().getBuffer().getStoppedChangingDelay());
@@ -671,10 +681,11 @@ describe("SettingsPanel", () => {
     });
 
     it("prevents setting a value that cannot be coerced to the correct type", () => {
+      enableSetting("minMax");
       const minMaxEditor = settingsPanel.element.querySelector('[id="foo.minMax"]');
       minMaxEditor.getModel().setText('"abcde"');
       tick(minMaxEditor.getModel().getBuffer().getStoppedChangingDelay());
-      assert.equal(minMaxEditor.getModel().getText(), ""); // aka default
+      assert.equal(minMaxEditor.getModel().getText(), "10");
 
       minMaxEditor.getModel().setText("15");
       tick(minMaxEditor.getModel().getBuffer().getStoppedChangingDelay());
@@ -711,6 +722,7 @@ describe("SettingsPanel", () => {
       });
 
       it("comma in value is escaped", () => {
+        enableSetting("commaValueArray");
         const commaValueArrayEditor = settingsPanel.element.querySelector(
           '[id="foo.commaValueArray"]',
         );
@@ -767,6 +779,7 @@ describe("SettingsPanel", () => {
       });
 
       it("coerces what is typed back to numbers", () => {
+        enableSetting("numberArray");
         const editor = settingsPanel.element.querySelector('[id="foo.numberArray"]');
         editor.getModel().setText("2307, 7016");
         tick(editor.getModel().getBuffer().getStoppedChangingDelay());
@@ -799,9 +812,9 @@ describe("SettingsPanel", () => {
       );
 
       assert.ok(!objectGroup.classList.contains("scope-has-toggle"));
-      assert.equal(objectGroup.querySelector(":scope > .scope-resolution-indicator"), null);
+      assert.equal(objectGroup.querySelector(":scope > .scope-override-toggle"), null);
       assert.ok(leafGroup.classList.contains("scope-has-toggle"));
-      assert.notEqual(leafGroup.querySelector(":scope > .scope-resolution-indicator"), null);
+      assert.notEqual(leafGroup.querySelector(":scope > .scope-override-toggle"), null);
       assert.equal(
         settingsPanel.element.querySelector(
           '.control-group[data-setting-key="schema-less-groups.semanticTokens"]',
@@ -871,26 +884,25 @@ describe("SettingsPanel", () => {
       );
       const value = settingsPanel.element.querySelector('[id="scope-transition.enabled"]');
       const toggle = group.querySelector(".scope-override-toggle");
-      const indicator = group.querySelector(".scope-resolution-indicator");
       const tabLengthElement = settingsPanel.element.querySelector(
         '[id="scope-transition.tabLength"]',
       );
       const tabLengthEditor = tabLengthElement.getModel();
       const tabLengthTooltip = lumine.tooltips.findTooltips(tabLengthElement)[0];
-      const indicatorTooltip = lumine.tooltips.findTooltips(indicator)[0];
+      const toggleTooltip = lumine.tooltips.findTooltips(toggle)[0];
       const pickerElement = settingsPanel.element.querySelector(".settings-scope-editor");
       const picker = PredefinedValuesEditor.forElement(pickerElement);
       const pickerModel = picker.editor;
 
-      assert.equal(toggle.hidden, true);
-      assert.equal(indicator.hidden, false);
-      assert.ok(indicator.classList.contains("scope-resolution-grammar"));
-      assert.ok(indicator.dataset.tooltip.includes("Per grammar"));
-      assert.equal(indicatorTooltip.options.title, indicator.dataset.tooltip);
+      assert.equal(toggle.hidden, false);
+      assert.equal(toggle.checked, false);
+      assert.ok(toggle.classList.contains("scope-resolution-grammar"));
+      assert.ok(toggle.dataset.tooltip.includes("Per grammar"));
+      assert.equal(toggleTooltip.options.title, toggle.dataset.tooltip);
       assert.equal(value.checked, true);
-      assert.equal(value.disabled, false);
+      assert.equal(value.disabled, true);
       assert.equal(tabLengthEditor.getPlaceholderText(), "Default: 2");
-      assert.equal(tabLengthEditor.isReadOnly(), false);
+      assert.equal(tabLengthEditor.isReadOnly(), true);
       assert.equal(tabLengthTooltip.options.title(), "Default: 2");
 
       picker.setText(".source.js");
@@ -913,7 +925,6 @@ describe("SettingsPanel", () => {
         tabLengthElement,
       );
       assert.equal(toggle.hidden, false);
-      assert.equal(indicator.hidden, true);
       assert.equal(toggle.checked, false);
       assert.ok(group.classList.contains("scope-inherited"));
       assert.equal(value.checked, false);
@@ -930,17 +941,17 @@ describe("SettingsPanel", () => {
       assert.equal(settingsPanel.element.querySelector(".section-container"), container);
       assert.equal(settingsPanel.element.querySelector(".settings-scope-editor"), pickerElement);
       assert.equal(settingsPanel.element.querySelector('[id="scope-transition.enabled"]'), value);
-      assert.equal(toggle.hidden, true);
-      assert.equal(indicator.hidden, false);
-      assert.ok(!group.classList.contains("scope-inherited"));
+      assert.equal(toggle.hidden, false);
+      assert.equal(toggle.checked, false);
+      assert.ok(group.classList.contains("scope-inherited"));
       assert.equal(value.checked, true);
-      assert.equal(value.disabled, false);
+      assert.equal(value.disabled, true);
       assert.equal(
         settingsPanel.element.querySelector('[id="scope-transition.tabLength"]'),
         tabLengthElement,
       );
       assert.equal(tabLengthEditor.getPlaceholderText(), "Default: 2");
-      assert.equal(tabLengthEditor.isReadOnly(), false);
+      assert.equal(tabLengthEditor.isReadOnly(), true);
       assert.equal(tabLengthTooltip.options.title(), "Default: 2");
     });
 
@@ -993,7 +1004,6 @@ describe("SettingsPanel", () => {
       const originalValue = value;
       assert.equal(toggle.checked, false);
       assert.ok(toggle.classList.contains("scope-resolution-grammar"));
-      assert.equal(settingsPanel.element.querySelector(".scope-resolution-indicator").hidden, true);
       assert.ok(toggle.dataset.tooltip.includes("Per grammar"));
       assert.equal(value.disabled, true);
       assert.ok(!settingsPanel.element.textContent.includes("Override in"));
@@ -1059,6 +1069,45 @@ describe("SettingsPanel", () => {
       settingsPanel = new SettingsPanel({ namespace, includeTitle: false });
     });
 
+    it("activates a base default and resets only that entry, keeping language settings intact", () => {
+      globalThis.attachToDOM(settingsPanel.element);
+      const language = { scopeSelector: ".source.python" };
+      lumine.config.set(key("size"), 16, language);
+      lumine.config.set(key("size"), 20, { ...language, local: true });
+      const size = editorFor("size");
+      assert.equal(size.isReadOnly(), true);
+      toggleFor("size").click();
+      assert.equal(size.isReadOnly(), false);
+      assert.equal(size.getText(), "12");
+      assert.equal(lumine.config.inspect(key("size")).overrideValue, 12);
+      settingsPanel.reload();
+      assert.equal(toggleFor("size").checked, true);
+      toggleFor("size").click();
+      assert.equal(lumine.config.inspect(key("size")).hasOverride, false);
+      assert.equal(editorFor("size").getText(), "");
+      assert.equal(editorFor("size").getPlaceholderText(), "Default: 12");
+      assert.equal(lumine.config.inspect(key("size"), language).overrideValue, 16);
+      assert.equal(
+        lumine.config.inspect(key("size"), { ...language, local: true }).overrideValue,
+        20,
+      );
+    });
+
+    it("stores empty strings and arrays without switching off the override", () => {
+      for (const [name, empty] of [
+        ["nested.value", ""],
+        ["names", []],
+      ]) {
+        setOverride(name, true);
+        const editor = editorFor(name);
+        editor.setText("");
+        settingsPanel.flushPendingChanges();
+        assert.deepEqual(lumine.config.inspect(key(name)).overrideValue, empty);
+        assert.equal(editor.getPlaceholderText(), "");
+        assert.equal(toggleFor(name).checked, true);
+      }
+    });
+
     it("switches editing targets without writing or replacing controls", (t) => {
       const sizeEditor = editorFor("size");
       const target = settingsPanel.element.querySelector(".settings-target-checkbox");
@@ -1090,8 +1139,8 @@ describe("SettingsPanel", () => {
 
       assert.equal(editorFor("size"), sizeEditor);
       assert.equal(settingsPanel.element.querySelector(".settings-target-checkbox"), target);
-      assert.equal(sizeEditor.isReadOnly(), false);
-      assert.equal(toggleFor("size").hidden, true);
+      assert.equal(sizeEditor.isReadOnly(), true);
+      assert.equal(toggleFor("size").hidden, false);
       assert.equal(lumine.config.set.mock.callCount(), 0);
       assert.equal(lumine.config.unset.mock.callCount(), 0);
       settingsPanel.destroy();
@@ -1195,7 +1244,7 @@ describe("SettingsPanel", () => {
       assert.equal(warning("enabled"), "none");
     });
 
-    it("compares nested color defaults by value without hiding explicit scoped overrides", (t) => {
+    it("recognizes explicit overrides even when nested color values match defaults", (t) => {
       const color = lumine.config.get(key("color"));
       assert.ok(color.isEqual("#010203"));
       const inspect = lumine.config.inspect.bind(lumine.config);
@@ -1210,7 +1259,7 @@ describe("SettingsPanel", () => {
           overrideValue: { palette: [serialized] },
         };
       });
-      assert.equal(settingsPanel.isDefault(key("nested")), true);
+      assert.equal(settingsPanel.isDefault(key("nested")), false);
       serialized = "#020304";
       assert.equal(settingsPanel.isDefault(key("nested")), false);
       serialized = "#010203";
@@ -1262,11 +1311,15 @@ describe("SettingsPanel", () => {
         assert.equal(reason.textContent, "This setting can only be changed globally.");
       }
       scopeContext.setTarget("global");
+      assert.equal(toggleFor("globalOnly").disabled, false);
+      assert.equal(editorFor("globalOnly").isReadOnly(), true);
+      setOverride("globalOnly", true);
       assert.equal(editorFor("globalOnly").isReadOnly(), false);
       assert.equal(groupFor("globalOnly").querySelector(".setting-local-unavailable").hidden, true);
     });
 
     it("flushes a pending mini-editor edit to its original target before a target change", (t) => {
+      setOverride("size", true);
       const size = editorFor("size");
       size.setText("27");
       t.mock.method(lumine.config, "set");
@@ -1327,6 +1380,7 @@ describe("SettingsPanel", () => {
     });
 
     for (const { target, selector } of [
+      { target: "global", selector: null },
       { target: "window", selector: null },
       { target: "window", selector: ".source.js" },
       { target: "global", selector: ".source.js" },

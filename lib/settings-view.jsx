@@ -519,6 +519,11 @@ module.exports = class SettingsView {
     const target = settingElement || inputElement;
     if (!target) return false;
 
+    const filtered = target.closest(".modified-only");
+    if (filtered && !target.querySelector(".scope-override-toggle:checked")) {
+      filtered.querySelector(".settings-modified-filter").click();
+    }
+
     let collapsedParent = target.closest(".sub-section.collapsed");
     while (collapsedParent) {
       collapsedParent.classList.remove("collapsed");
