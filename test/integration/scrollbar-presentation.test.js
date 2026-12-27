@@ -2,7 +2,7 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-describe("Settings View scrollbar presentation", () => {
+describe("Settings View panel layout and scrolling", () => {
   let view;
 
   beforeEach(async () => {
@@ -19,6 +19,28 @@ describe("Settings View scrollbar presentation", () => {
 
   afterEach(async () => {
     if (view && !view.destroyed) await view.destroy();
+  });
+
+  it("only reserves a gutter for panels with scope controls", (t) => {
+    for (const name of ["Core", "URI Handling", "System"]) {
+      const panel = view.getOrCreatePanel(name);
+      if (!panel) continue; // System integration depends on the platform.
+      view.showPanel(name);
+      const body = panel.element.querySelector(".section-body");
+      const gutter =
+        body.querySelector(".control-group").getBoundingClientRect().left -
+        body.getBoundingClientRect().left;
+      if (name === "Core") {
+        assert.ok(gutter > 0);
+      } else {
+        assert.equal(gutter, 0, name);
+      }
+      if (name === "System") {
+        const register = t.mock.method(panel, "setRegistration", () => {});
+        for (const title of body.querySelectorAll(".setting-title")) title.click();
+        assert.equal(register.mock.callCount(), 0);
+      }
+    }
   });
 
   it("keeps hover local to the rows and reserves scroll layers for settings forms", () => {

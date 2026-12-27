@@ -8,18 +8,19 @@ module.exports = class SystemPanel {
     this.subscriptions = new CompositeDisposable();
     this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
 
-    WinShell.fileHandler.isRegistered((isRegistered) => {
-      this.refs.fileHandlerCheckbox.checked = isRegistered;
-    });
-    WinShell.fileContextMenu.isRegistered((isRegistered) => {
-      this.refs.fileContextMenuCheckbox.checked = isRegistered;
-    });
-    WinShell.folderContextMenu.isRegistered((isRegistered) => {
-      this.refs.folderContextMenuCheckbox.checked = isRegistered;
-    });
+    for (const [option, checkbox] of [
+      [WinShell.fileHandler, this.refs.fileHandlerCheckbox],
+      [WinShell.fileContextMenu, this.refs.fileContextMenuCheckbox],
+      [WinShell.folderContextMenu, this.refs.folderContextMenuCheckbox],
+    ]) {
+      option.isRegistered((isRegistered) => {
+        if (!this.destroyed) checkbox.checked = isRegistered;
+      });
+    }
   }
 
   destroy() {
+    this.destroyed = true;
     this.subscriptions.dispose();
     return etch.destroy(this);
   }
@@ -40,70 +41,73 @@ module.exports = class SystemPanel {
                 <div className="control-group">
                   <div className="controls">
                     <div className="checkbox">
-                      <label for="system.windows.file-handler">
-                        <input
-                          ref="fileHandlerCheckbox"
-                          id="system.windows.file-handler"
-                          className="input-checkbox"
-                          type="checkbox"
-                          onclick={(e) => {
-                            this.setRegistration(WinShell.fileHandler, e.target.checked);
-                          }}
-                        />
-                        <div className="setting-title">Register as file handler</div>
-                        <div className="setting-description">
-                          Show {WinShell.appName} in the "Open with" application list for easy
-                          association with file types.
-                        </div>
-                      </label>
+                      <input
+                        ref="fileHandlerCheckbox"
+                        id="system.windows.file-handler"
+                        aria-labelledby="system.windows.file-handler-title"
+                        className="input-checkbox"
+                        type="checkbox"
+                        onclick={(e) => {
+                          this.setRegistration(WinShell.fileHandler, e.target.checked);
+                        }}
+                      />
+                      <div className="setting-title" id="system.windows.file-handler-title">
+                        Register as file handler
+                      </div>
+                      <div className="setting-description">
+                        Show {WinShell.appName} in the "Open with" application list for easy
+                        association with file types.
+                      </div>
                     </div>
                   </div>
                 </div>
                 <div className="control-group">
                   <div className="controls">
                     <div className="checkbox">
-                      <label for="system.windows.shell-menu-files">
-                        <input
-                          ref="fileContextMenuCheckbox"
-                          id="system.windows.shell-menu-files"
-                          className="input-checkbox"
-                          type="checkbox"
-                          onclick={(e) => {
-                            this.setRegistration(WinShell.fileContextMenu, e.target.checked);
-                          }}
-                        />
-                        <div className="setting-title">Show in file context menus</div>
-                        <div className="setting-description">
-                          Add "Open with {WinShell.appName}" to the File Explorer context menu for
-                          files.
-                        </div>
-                      </label>
+                      <input
+                        ref="fileContextMenuCheckbox"
+                        id="system.windows.shell-menu-files"
+                        aria-labelledby="system.windows.shell-menu-files-title"
+                        className="input-checkbox"
+                        type="checkbox"
+                        onclick={(e) => {
+                          this.setRegistration(WinShell.fileContextMenu, e.target.checked);
+                        }}
+                      />
+                      <div className="setting-title" id="system.windows.shell-menu-files-title">
+                        Show in file context menus
+                      </div>
+                      <div className="setting-description">
+                        Add "Open with {WinShell.appName}" to the File Explorer context menu for
+                        files.
+                      </div>
                     </div>
                   </div>
                 </div>
                 <div className="control-group">
                   <div className="controls">
                     <div className="checkbox">
-                      <label for="system.windows.shell-menu-folders">
-                        <input
-                          ref="folderContextMenuCheckbox"
-                          id="system.windows.shell-menu-folders"
-                          className="input-checkbox"
-                          type="checkbox"
-                          onclick={(e) => {
-                            this.setRegistration(WinShell.folderContextMenu, e.target.checked);
-                            this.setRegistration(
-                              WinShell.folderBackgroundContextMenu,
-                              e.target.checked,
-                            );
-                          }}
-                        />
-                        <div className="setting-title">Show in folder context menus</div>
-                        <div className="setting-description">
-                          Add "Open with {WinShell.appName}" to the File Explorer context menu for
-                          folders.
-                        </div>
-                      </label>
+                      <input
+                        ref="folderContextMenuCheckbox"
+                        id="system.windows.shell-menu-folders"
+                        aria-labelledby="system.windows.shell-menu-folders-title"
+                        className="input-checkbox"
+                        type="checkbox"
+                        onclick={(e) => {
+                          this.setRegistration(WinShell.folderContextMenu, e.target.checked);
+                          this.setRegistration(
+                            WinShell.folderBackgroundContextMenu,
+                            e.target.checked,
+                          );
+                        }}
+                      />
+                      <div className="setting-title" id="system.windows.shell-menu-folders-title">
+                        Show in folder context menus
+                      </div>
+                      <div className="setting-description">
+                        Add "Open with {WinShell.appName}" to the File Explorer context menu for
+                        folders.
+                      </div>
                     </div>
                   </div>
                 </div>

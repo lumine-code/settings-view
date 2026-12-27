@@ -21,6 +21,12 @@ describe("SettingsPanel scope marker layout", () => {
       properties: {
         title: { type: "string", default: "A setting", description: "Text setting." },
         choice: { type: "string", enum: ["A", "B"], default: "A" },
+        confirm: {
+          type: "boolean",
+          title: "Confirm Checkout HEAD Revision",
+          description: "Checkbox setting.",
+          default: true,
+        },
         nested: {
           type: "object",
           allowLocal: false,
@@ -80,6 +86,28 @@ describe("SettingsPanel scope marker layout", () => {
       for (const property of ["color", "backgroundColor", "borderColor", "boxShadow"]) {
         assert.equal(dropdownStyle[property], editorStyle[property], property);
       }
+    }
+  });
+
+  it("indents just the checkbox title and keeps its description aligned with text fields", () => {
+    const row = find("confirm");
+    const bounds = (selector) => row.querySelector(selector).getBoundingClientRect();
+    for (const width of [440, 320]) {
+      wrapper.style.width = `${width}px`;
+      const description = bounds(".setting-description");
+      const checkbox = bounds(".checkbox input");
+      const title = bounds(".setting-title");
+      assert.equal(description.left, checkbox.left);
+      assert.equal(
+        description.left,
+        find("title").querySelector(".setting-description").getBoundingClientRect().left,
+      );
+      assert.ok(title.left > checkbox.right);
+      assert.ok(description.top >= title.bottom);
+      assert.equal(
+        row.querySelector(".setting-title").textContent,
+        "Confirm Checkout HEAD Revision",
+      );
     }
   });
 

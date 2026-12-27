@@ -221,9 +221,6 @@
     .setting-title {
       margin-top: 0.15em;
     }
-    .setting-description {
-      margin-top: -0.5em;
-    }
   }
   input[type="color"] {
     float: left;
@@ -414,35 +411,36 @@
     cursor: default;
   }
 
-  .setting-title {
-    font-size: 1.2em;
-    -webkit-user-select: none;
+  div.control-label {
+    margin-bottom: 5px;
   }
 
   .setting-key {
-    margin-left: 0.5em;
-    font-family: monospace;
-    font-size: 0.85em;
-    color: var(--text-color-subtle);
-    -webkit-user-select: text;
-    cursor: default;
-    opacity: 0;
-    transition: opacity 0.1s ease-in-out;
+    all: unset;
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    cursor: copy;
+    transition: color 0.1s ease-in-out;
 
     &:hover {
-      color: var(--text-color-highlight);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
     }
 
-    /* Clicking copies the key path. Held visible for the flash so the
-       confirmation survives the pointer leaving the row. */
+    &:focus-visible {
+      outline: 2px solid var(--accent-indicator-color);
+      outline-offset: 2px;
+    }
+
     &.copied {
       color: var(--text-color-success);
-      opacity: 1;
     }
   }
-  .setting-title:hover .setting-key,
-  .sub-section-heading:hover .setting-key {
-    opacity: 1;
+
+  .setting-title {
+    font-size: 1.2em;
+    -webkit-user-select: none;
   }
 
   .setting-description {
@@ -648,6 +646,24 @@
   .settings-panel {
     label {
       color: var(--text-color);
+    }
+
+    .checkbox {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--ui-spacing);
+      align-items: start;
+      justify-items: start;
+      padding-left: 0;
+
+      > input[type="checkbox"] {
+        position: relative;
+        margin: 0;
+      }
+
+      > .setting-description {
+        grid-column: 1 / -1;
+      }
     }
 
     .setting-override-warning {

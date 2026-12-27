@@ -8,6 +8,8 @@ Core covers application-wide behavior, while Editor covers text editing, fonts, 
 
 Configuration pages have a checkbox immediately to the left of the scope field. Leave it unchecked to save changes globally in your config file and share them with every window. Check it to edit temporary overrides only in the current window. Its tooltip explains the two modes. The scope field chooses the selector independently of this edit target.
 
+Hover over a setting title to see its full configuration key, or click the title to copy it. Click the checkbox itself to change a boolean value. For grouped settings, use the arrow to expand or collapse the group.
+
 Each greyed-out setting shows the value it inherits. Check the box to its left to copy that value into the selected scope and enable editing. The checkbox stays checked even when the value equals the default. For example, checking Font Size at 14 keeps it at 14 if a later release changes the default. Uncheck the box to inherit again. Removing a base setting preserves its language and syntax overrides.
 
 Clearing a text or list field saves an empty string or list. A blank numeric field returns to its last valid value. Use the override checkbox to reset any of these fields.

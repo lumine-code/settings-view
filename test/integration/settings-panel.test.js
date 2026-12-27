@@ -221,7 +221,7 @@ describe("SettingsPanel", () => {
         properties: {
           flag: {
             title: "Flag",
-            description: "A boolean, so its key sits inside the label",
+            description: "A boolean setting",
             type: "boolean",
             default: false,
           },
@@ -250,12 +250,17 @@ describe("SettingsPanel", () => {
     });
 
     const keyElementFor = (keyPath) =>
-      Array.from(settingsPanel.element.querySelectorAll(".setting-key")).find(
-        (element) => element.textContent === keyPath,
+      settingsPanel.element.querySelector(
+        `.control-group[data-setting-key="${keyPath}"] .setting-key`,
       );
 
-    it("writes the key path to the clipboard and flashes the span", () => {
+    it("shows the key only in the title tooltip and copies it even when inherited", () => {
       const keyElement = keyElementFor("kopy.flag");
+      assert.equal(keyElement.textContent, "Flag");
+      assert.equal(keyElement.disabled, false);
+      const tooltip = lumine.tooltips.findTooltips(keyElement)[0].options.item;
+      assert.equal(tooltip.textContent, "Click to copy kopy.flag");
+      assert.equal(tooltip.querySelector("code").textContent, "kopy.flag");
       keyElement.click();
 
       assert.equal(lumine.clipboard.read(), "kopy.flag");
@@ -263,15 +268,22 @@ describe("SettingsPanel", () => {
 
       tick(1200);
       assert.equal(keyElement.classList.contains("copied"), false);
+      settingsPanel.reload();
+      assert.equal(lumine.tooltips.findTooltips(keyElement).length, 0);
     });
 
-    it("does not toggle the setting when the key belongs to a checkbox", () => {
-      assert.equal(lumine.config.get("kopy.flag"), false);
-
-      keyElementFor("kopy.flag").click();
+    it("only toggles an editable boolean when clicking its checkbox", () => {
+      lumine.config.set("kopy.flag", false);
+      const title = keyElementFor("kopy.flag");
+      const checkbox = settingsPanel.element.querySelector('[id="kopy.flag"]');
+      assert.equal(checkbox.disabled, false);
+      assert.equal(checkbox.getAttribute("aria-label"), "Flag");
+      title.click();
 
       assert.equal(lumine.clipboard.read(), "kopy.flag");
       assert.equal(lumine.config.get("kopy.flag"), false);
+      checkbox.click();
+      assert.equal(lumine.config.get("kopy.flag"), true);
     });
 
     it("does not collapse the group when the key belongs to a sub-section heading", () => {
@@ -282,6 +294,8 @@ describe("SettingsPanel", () => {
 
       assert.equal(lumine.clipboard.read(), "kopy.group");
       assert.equal(section.classList.contains("collapsed"), false);
+      section.querySelector(".sub-section-heading").click();
+      assert.equal(section.classList.contains("collapsed"), true);
     });
 
     it("moves the flash to the most recently copied key", () => {
@@ -291,6 +305,7 @@ describe("SettingsPanel", () => {
       flag.click();
       nested.click();
 
+      assert.equal(lumine.clipboard.read(), "kopy.group.nested");
       assert.equal(flag.classList.contains("copied"), false);
       assert.equal(nested.classList.contains("copied"), true);
     });
@@ -527,11 +542,8 @@ describe("SettingsPanel", () => {
         controlGroups[0].querySelectorAll(".sub-section .sub-section-heading").length,
         1,
       );
-      // The heading holds the title text node followed by a `.setting-key`
-      // span with the key path, so compare only the title text node.
       assert.equal(
-        controlGroups[0].querySelector(".sub-section .sub-section-heading").childNodes[0]
-          .textContent,
+        controlGroups[0].querySelector(".sub-section .sub-section-heading").textContent,
         "Bar group",
       );
       assert.equal(controlGroups[0].querySelectorAll(".sub-section .sub-section-body").length, 1);
@@ -542,8 +554,7 @@ describe("SettingsPanel", () => {
         1,
       );
       assert.equal(
-        controlGroups[1].querySelector(".sub-section .sub-section-heading").childNodes[0]
-          .textContent,
+        controlGroups[1].querySelector(".sub-section .sub-section-heading").textContent,
         "Baz Group",
       );
       assert.equal(controlGroups[1].querySelectorAll(".sub-section .sub-section-body").length, 1);
