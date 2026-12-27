@@ -3,9 +3,6 @@ const path = require("path");
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
-const GeneralPanel = require("./panels/general-panel");
-const EditorPanel = require("./panels/editor-panel");
-const GitSettingsPanel = require("./panels/git-settings-panel");
 let PackageDetailView;
 const notifyPackageError = require("./notify-error");
 const recentSettings = require("./settings/recent-settings");
@@ -186,8 +183,7 @@ module.exports = class SettingsView {
       ),
     );
 
-    // Keep the shared settings controls ready for navigation. Load independent
-    // panels only when a URI, a restored session or a click opens them.
+    // Load each panel only when a URI, a restored session or a click opens it.
     if (lumine.config.get("settings-view.enableSettingsSearch")) {
       this.addCorePanel(
         "Search",
@@ -196,9 +192,9 @@ module.exports = class SettingsView {
       );
     }
 
-    this.addCorePanel("Core", "settings", () => new GeneralPanel());
-    this.addCorePanel("Editor", "code", () => new EditorPanel());
-    this.addCorePanel("Git", "git-branch", () => new GitSettingsPanel());
+    this.addCorePanel("Core", "settings", () => new (require("./panels/general-panel"))());
+    this.addCorePanel("Editor", "code", () => new (require("./panels/editor-panel"))());
+    this.addCorePanel("Git", "git-branch", () => new (require("./panels/git-settings-panel"))());
     if (lumine.config.getSchema("core.uriHandlerRegistration").type !== "any") {
       // "feature flag" based on core support for URI handling
       this.addCorePanel(

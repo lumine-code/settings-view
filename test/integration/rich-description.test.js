@@ -139,6 +139,18 @@ Second paragraph\
     lumine.config.setSchema("foo", config);
   });
 
+  it("reuses sanitized descriptions until the source text changes", (t) => {
+    const schema = lumine.config.getSchema("foo.bold");
+    schema.description = "A **title**";
+    const render = t.mock.method(lumine.tools.markdown, "render");
+    assert.equal(getSettingDescription("foo.bold"), "A <strong>title</strong>");
+    assert.equal(getSettingDescription("foo.bold"), "A <strong>title</strong>");
+    assert.equal(render.mock.callCount(), 1);
+    schema.description = "Revised *title*";
+    assert.equal(getSettingDescription("foo.bold"), "Revised <em>title</em>");
+    assert.equal(render.mock.callCount(), 2);
+  });
+
   describe("supported Markdown", () => {
     it("handles plain text", () =>
       assert.deepEqual(getSettingDescription("foo.plainText"), "Plain text description"));
