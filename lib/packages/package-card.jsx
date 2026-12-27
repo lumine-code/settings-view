@@ -1415,12 +1415,16 @@ module.exports = class PackageCard {
   }
 
   clearAvailableUpdate() {
+    const hadUpdate = this.newVersion || this.newSha;
     this.newVersion = null;
     this.newSha = null;
     this.pack.latestVersion = null;
     this.pack.latestSha = null;
     this.pack.resolvedRef = null;
-    this.updateInterfaceState();
+    // The list republishes even an empty update check. Only the settings
+    // button can change independently when a schema or grammar loads late.
+    if (hadUpdate) this.updateInterfaceState();
+    else this.updateSettingsState();
   }
 
   handlePackageEvents() {

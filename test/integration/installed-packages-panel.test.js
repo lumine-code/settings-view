@@ -102,15 +102,16 @@ describe("InstalledPackagesPanel", function () {
       );
     });
 
-    it("focuses the filter without laying out every package card", function (t) {
+    it("focuses the filter without hiding the package sections or scrolling", function (t) {
       const sections = [
         fixture.panel.refs.installedPackagesHeader.parentElement,
         fixture.panel.refs.corePackagesHeader.parentElement,
         fixture.panel.refs.devPackagesHeader.parentElement,
       ];
-      const focus = t.mock.method(fixture.panel.refs.filterEditor.element, "focus", () => {
+      const focus = t.mock.method(fixture.panel.refs.filterEditor.element, "focus", (options) => {
+        assert.deepEqual(options, { preventScroll: true });
         assert.equal(
-          sections.every((section) => section.style.display === "none"),
+          sections.every((section) => section.style.display === ""),
           true,
         );
       });
@@ -122,6 +123,18 @@ describe("InstalledPackagesPanel", function () {
         sections.every((section) => section.style.display === ""),
         true,
       );
+    });
+
+    it("does not rebuild unchanged cards when an empty update check repeats", (t) => {
+      const card = fixture.panel.itemViews.installed.getViews()[0];
+      const update = t.mock.method(card, "updateInterfaceState");
+      fixture.panel.displayPackageUpdates([]);
+      assert.equal(update.mock.callCount(), 0);
+      card.displayAvailableUpdate("2.0.0");
+      update.mock.resetCalls();
+      fixture.panel.displayPackageUpdates([]);
+      assert.equal(update.mock.callCount(), 1);
+      assert.equal(card.newVersion, null);
     });
 
     it("publishes a complete package list with one update", async function (t) {

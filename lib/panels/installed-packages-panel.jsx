@@ -8,7 +8,6 @@ const PackageCard = require("../packages/package-card");
 
 const List = require("../controls/list");
 const ListView = require("../controls/list-view");
-const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
 const {
   ownerFromRepository,
   packageComparatorAscending,
@@ -90,12 +89,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
   }
 
   focus() {
-    const sections = [
-      this.refs.installedPackagesHeader.parentElement,
-      this.refs.corePackagesHeader.parentElement,
-      this.refs.devPackagesHeader.parentElement,
-    ];
-    focusWithHiddenContent(this.refs.filterEditor.element, sections);
+    this.refs.filterEditor.element.focus({ preventScroll: true });
   }
 
   show() {
@@ -118,7 +112,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
 
   render() {
     return (
-      <div className="panels-item" tabIndex="-1">
+      <div className="panels-item installed-packages-panel" tabIndex="-1">
         <section className="section">
           <div className="section-container">
             <div className="section-heading icon icon-package">
@@ -145,7 +139,11 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
                   …
                 </span>
               </h3>
-              <div ref="installedPackages" className="container package-container">
+              <div
+                ref="installedPackages"
+                className="container package-container"
+                attributes={{ "data-scrollbar": "none" }}
+              >
                 <div
                   ref="installedLoadingArea"
                   className="alert alert-info loading-area icon icon-hourglass"
@@ -162,7 +160,11 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
                   …
                 </span>
               </h3>
-              <div ref="corePackages" className="container package-container">
+              <div
+                ref="corePackages"
+                className="container package-container"
+                attributes={{ "data-scrollbar": "none" }}
+              >
                 <div
                   ref="coreLoadingArea"
                   className="alert alert-info loading-area icon icon-hourglass"
@@ -179,7 +181,11 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
                   …
                 </span>
               </h3>
-              <div ref="devPackages" className="container package-container">
+              <div
+                ref="devPackages"
+                className="container package-container"
+                attributes={{ "data-scrollbar": "none" }}
+              >
                 <div
                   ref="devLoadingArea"
                   className="alert alert-info loading-area icon icon-hourglass"
@@ -281,7 +287,7 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
         // A shadowed copy does not own its name, so an update found for that
         // name belongs to the copy that loads, not to this one.
         if (packageCard.pack.isShadowed) continue;
-        const update = updatesByOrigin.get(packageOrigin(packageCard.pack));
+        const update = updatesByOrigin.size && updatesByOrigin.get(packageOrigin(packageCard.pack));
         if (update) packageCard.displayAvailableUpdate(update);
         else packageCard.clearAvailableUpdate();
       }
