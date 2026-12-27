@@ -50,6 +50,17 @@ describe("SettingsPanel scope marker layout", () => {
     await lumine.packages.deactivatePackage("settings-view");
   });
 
+  it("keeps the same gap on both sides of the scope field", () => {
+    wrapper.style.width = "960px";
+    const bounds = (selector) => wrapper.querySelector(selector).getBoundingClientRect();
+    for (const gap of [8, 12]) {
+      wrapper.style.setProperty("--ui-spacing", `${gap}px`);
+      const field = bounds(".settings-scope-editor");
+      assert.equal(field.left - bounds(".settings-target-checkbox").right, gap);
+      assert.equal(bounds(".settings-modified-filters").left - field.right, gap);
+    }
+  });
+
   it("filters nested groups live and reports an empty scope", () => {
     const find = (key) =>
       wrapper.querySelector('.control-group[data-setting-key="settings-layout.' + key + '"]');

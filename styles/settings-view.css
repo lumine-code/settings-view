@@ -1283,8 +1283,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: calc(var(--ui-spacing) * 2);
-  row-gap: var(--ui-spacing);
+  gap: var(--ui-spacing);
 }
 
 .settings-view .settings-panel .settings-heading-row > .section-heading {
@@ -1296,7 +1295,7 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  column-gap: 4px;
+  column-gap: inherit;
   flex: 1 1 220px;
   min-width: 220px;
   max-width: 520px;
