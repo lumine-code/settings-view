@@ -142,139 +142,142 @@ module.exports = class InstallPanel {
   render() {
     return (
       <div className="panels-item" tabIndex="-1">
-        <div className="section packages">
-          <div className="section-container">
-            <h1 ref="installHeading" className="section-heading icon icon-plus">
-              Install Packages
-            </h1>
-
-            <div className="text native-key-bindings" tabIndex="-1">
-              <span className="icon icon-question" />
-              <span ref="publishedToText">
-                Packages are installed from Git repositories such as{" "}
-              </span>
-              <a className="link" onclick={this.didClickOpenCatalog.bind(this)}>
-                GitHub
-              </a>
-              <span> and are installed to {path.join(process.env.LUMINE_HOME, "packages")}</span>
-            </div>
-
-            <div className="sub-section catalog-sources">
-              <h3 className="sub-section-heading icon icon-repo">Catalog Sources</h3>
-              <div ref="catalogSourcesList" className="catalog-sources-list" />
-              <div className="catalog-source catalog-source-add">
+        <section className="chapter">
+          <h1 ref="browseHeading" className="panel-title icon icon-plus">
+            <span>Browse</span>
+          </h1>
+          <div className="section packages">
+            <div className="section-container">
+              <div className="search-container clearfix">
                 <div className="editor-container">
-                  <TextEditor mini ref="catalogEditor" />
+                  <TextEditor mini ref="searchEditor" />
                 </div>
-                <button
-                  ref="addCatalogButton"
-                  type="button"
-                  className="btn icon icon-plus catalog-source-button native-key-bindings"
-                  aria-label="Add catalog"
-                  onclick={this.didClickAddCatalog.bind(this)}
-                />
-              </div>
-              <div className="catalog-source-actions">
                 <div className="btn-group">
                   <button
-                    ref="fetchButton"
-                    className="btn icon icon-sync"
-                    onclick={this.didClickFetch.bind(this)}
+                    ref="filterAllButton"
+                    className="btn btn-default selected"
+                    onclick={() => this.setFilterType("all")}
                   >
-                    Fetch
+                    All
                   </button>
                   <button
-                    ref="cancelFetchButton"
-                    className="btn icon icon-x"
-                    style={{ display: "none" }}
-                    onclick={this.didClickCancelFetch.bind(this)}
+                    ref="filterPackagesButton"
+                    className="btn btn-default"
+                    onclick={() => this.setFilterType("packages")}
                   >
-                    Cancel
+                    Packages
                   </button>
                   <button
-                    ref="restoreDefaultsButton"
-                    className="btn icon icon-history"
-                    onclick={this.didClickRestoreDefaults.bind(this)}
+                    ref="filterThemesButton"
+                    className="btn btn-default"
+                    onclick={() => this.setFilterType("themes")}
                   >
-                    Restore Defaults
+                    Themes
                   </button>
                 </div>
               </div>
-              <div ref="catalogProgress" className="catalog-progress text-subtle" />
+
               <div
-                ref="catalogSourceError"
-                className="alert alert-danger alert-dismissable"
-                style={{ display: "none" }}
-              >
+                ref="searchMessage"
+                className="alert alert-info search-message icon icon-search"
+              />
+              <div ref="resultsContainer" className="container package-container" />
+
+              <div ref="browseArea" className="browse-area">
+                <div ref="browseContainer" className="container package-container" />
+              </div>
+              <div ref="pagination" className="catalog-pagination" style={{ display: "none" }}>
                 <button
-                  ref="catalogSourceErrorClose"
-                  type="button"
-                  className="close icon icon-x native-key-bindings"
-                  aria-label="Dismiss catalog error"
-                  onclick={() => this.hideCatalogSourceError()}
-                />
-                <span ref="catalogSourceErrorMessage" />
+                  ref="previousPageButton"
+                  className="btn"
+                  onclick={this.previousPage.bind(this)}
+                >
+                  Previous
+                </button>
+                <span ref="pageStatus" />
+                <button ref="nextPageButton" className="btn" onclick={this.nextPage.bind(this)}>
+                  Next
+                </button>
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="section packages">
-          <div className="section-container">
-            <h1 ref="browseHeading" className="section-heading icon icon-star">
-              Packages
-            </h1>
-
-            <div className="search-container clearfix">
-              <div className="editor-container">
-                <TextEditor mini ref="searchEditor" />
+        </section>
+        <section className="chapter">
+          <h2 ref="installHeading" className="panel-title icon icon-repo">
+            <span>Catalog Sources</span>
+          </h2>
+          <div className="section packages">
+            <div className="section-container">
+              <div className="text native-key-bindings" tabIndex="-1">
+                <span className="icon icon-question" />
+                <span ref="publishedToText">
+                  Packages are installed from Git repositories such as{" "}
+                </span>
+                <a className="link" onclick={this.didClickOpenCatalog.bind(this)}>
+                  GitHub
+                </a>
+                <span> and are installed to {path.join(process.env.LUMINE_HOME, "packages")}</span>
               </div>
-              <div className="btn-group">
-                <button
-                  ref="filterAllButton"
-                  className="btn btn-default selected"
-                  onclick={() => this.setFilterType("all")}
+
+              <div className="sub-section catalog-sources">
+                <div ref="catalogSourcesList" className="catalog-sources-list" />
+                <div className="catalog-source catalog-source-add">
+                  <div className="editor-container">
+                    <TextEditor mini ref="catalogEditor" />
+                  </div>
+                  <button
+                    ref="addCatalogButton"
+                    type="button"
+                    className="btn icon icon-plus catalog-source-button native-key-bindings"
+                    aria-label="Add catalog"
+                    onclick={this.didClickAddCatalog.bind(this)}
+                  />
+                </div>
+                <div className="catalog-source-actions">
+                  <div className="btn-group">
+                    <button
+                      ref="fetchButton"
+                      className="btn icon icon-sync"
+                      onclick={this.didClickFetch.bind(this)}
+                    >
+                      Fetch
+                    </button>
+                    <button
+                      ref="cancelFetchButton"
+                      className="btn icon icon-x"
+                      style={{ display: "none" }}
+                      onclick={this.didClickCancelFetch.bind(this)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      ref="restoreDefaultsButton"
+                      className="btn icon icon-history"
+                      onclick={this.didClickRestoreDefaults.bind(this)}
+                    >
+                      Restore Defaults
+                    </button>
+                  </div>
+                </div>
+                <div ref="catalogProgress" className="catalog-progress text-subtle" />
+                <div
+                  ref="catalogSourceError"
+                  className="alert alert-danger alert-dismissable"
+                  style={{ display: "none" }}
                 >
-                  All
-                </button>
-                <button
-                  ref="filterPackagesButton"
-                  className="btn btn-default"
-                  onclick={() => this.setFilterType("packages")}
-                >
-                  Packages
-                </button>
-                <button
-                  ref="filterThemesButton"
-                  className="btn btn-default"
-                  onclick={() => this.setFilterType("themes")}
-                >
-                  Themes
-                </button>
+                  <button
+                    ref="catalogSourceErrorClose"
+                    type="button"
+                    className="close icon icon-x native-key-bindings"
+                    aria-label="Dismiss catalog error"
+                    onclick={() => this.hideCatalogSourceError()}
+                  />
+                  <span ref="catalogSourceErrorMessage" />
+                </div>
               </div>
-            </div>
-
-            <div ref="searchMessage" className="alert alert-info search-message icon icon-search" />
-            <div ref="resultsContainer" className="container package-container" />
-
-            <div ref="browseArea" className="browse-area">
-              <div ref="browseContainer" className="container package-container" />
-            </div>
-            <div ref="pagination" className="catalog-pagination" style={{ display: "none" }}>
-              <button
-                ref="previousPageButton"
-                className="btn"
-                onclick={this.previousPage.bind(this)}
-              >
-                Previous
-              </button>
-              <span ref="pageStatus" />
-              <button ref="nextPageButton" className="btn" onclick={this.nextPage.bind(this)}>
-                Next
-              </button>
             </div>
           </div>
-        </div>
+        </section>{" "}
       </div>
     );
   }

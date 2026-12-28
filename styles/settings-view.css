@@ -28,9 +28,25 @@
   initial-value: black;
 }
 
+/* Resolve the theme's em units once, before headings change the font size. */
+@property --settings-title-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 44px;
+}
+
+@property --panel-inset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 36px;
+}
+
 .settings-view {
+  --settings-title-height: calc(var(--ui-row-height) + 2 * var(--ui-spacing));
+  --panel-inset: calc(2 * var(--ui-panel-padding));
   --section-padding: calc(2 * var(--ui-spacing));
-  --breadcrumb-padding: calc(2 * var(--ui-spacing));
+  --settings-accent-tint: color-mix(in srgb, var(--accent-indicator-color) 12%, transparent);
+  --settings-secondary-text: color-mix(in srgb, var(--text-color) 40%, var(--text-color-subtle));
 
   --settings-view-alert-info-dark-flag: hsl(
     from color-mix(in srgb, var(--background-color-info) 10%, var(--base-background-color)) 0 0
@@ -48,40 +64,16 @@
     from color-mix(in srgb, var(--background-color-error) 10%, var(--base-background-color)) 0 0
       calc((50 - l) * infinity) / 1
   );
+  --settings-sidebar-width: calc(14 * var(--ui-unit));
+}
+
+.settings-view {
   display: flex;
-
-  .breadcrumb {
-    margin-bottom: 0;
-    padding: 0 var(--breadcrumb-padding);
-    font-size: 1.125em;
-    line-height: 3rem;
-    color: var(--text-color-subtle);
-    list-style: none;
-    border-bottom: 1px solid var(--base-border-color);
-    background-color: var(--base-background-color);
-
-    + .section {
-      border-top: none;
-    }
-
-    > li {
-      display: inline-block;
-      a {
-        color: var(--text-color);
-      }
-
-      + li:before {
-        content: "/"; /* Unicode space added since inline-block means non-collapsing white-space */
-        padding: 0 0.75em;
-      }
-    }
-
-    > .active a {
-      font-weight: 600;
-      color: var(--text-color-highlight);
-    }
+  &.pane-item {
+    display: grid;
+    grid-template-columns: var(--settings-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
-
   .text {
     color: var(--text-color);
   }
@@ -172,7 +164,6 @@
   }
 
   .select-box.form-control {
-    font-size: var(--ui-input-font-size);
     color: var(--text-color);
     border-color: var(--button-border-color);
     background-color: var(--button-background-color);
@@ -399,7 +390,7 @@
       .sub-section-heading.has-items:before {
         content: "\f078"; /* @chevron-right */
       }
-      .package-container .package-card,
+      > .package-container,
       .sub-section-body {
         display: none !important;
       }
@@ -420,10 +411,11 @@
     display: inline-block;
     max-width: 100%;
     overflow-wrap: anywhere;
-    cursor: copy;
+    cursor: default;
     transition: color 0.1s ease-in-out;
 
     &:hover {
+      color: var(--accent-link-color);
       text-decoration: underline;
       text-underline-offset: 0.15em;
     }
@@ -444,7 +436,9 @@
   }
 
   .setting-description {
-    color: var(--text-color-subtle);
+    color: var(--settings-secondary-text);
+    max-width: 115ch;
+    line-height: 1.5;
     -webkit-user-select: none;
     cursor: default;
 
@@ -464,150 +458,42 @@
 
   .config-menu {
     cursor: default;
-    flex: 1.6;
-    min-width: 180px;
-    max-width: 240px;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
     -webkit-user-select: none;
     user-select: none;
     padding-top: var(--ui-spacing);
     background-color: hsl(from var(--base-background-color) h s calc(l + 2));
     border-right: 1px solid var(--base-border-color);
-    /* Column layout so the panel menu and button stay put and only the TOC
-       scrolls when it is long. */
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-
-    a {
-      cursor: default;
-    }
-
-    .panels-menu,
-    .button-area {
-      flex: 0 0 auto;
-    }
-
-    .icon:before {
+    min-height: 0;
+    .icon::before {
       text-align: center;
     }
-
-    /* Table of contents, published by the package detail view: its sections, and
-       the README's own headers nested under it. Uses the sidebar nav (nav-pills
-       nav-stacked) styling, like the panels menu. */
+    .panels-menu,
     .config-toc {
-      border-top: 1px solid var(--base-border-color);
-      padding-top: calc(var(--ui-spacing) / 2);
-      padding-bottom: var(--ui-spacing);
-      /* Only the TOC scrolls; the panel menu above stays fixed. */
-      flex: 1 1 auto;
-      min-height: 0;
       overflow-y: auto;
-
-      .config-toc-list {
-        margin: 0;
-      }
-
-      /* Nav supplies the padding/hover; only truncate long headers. Match the
-         panel menu's `a.icon` color explicitly instead of falling through to the
-         base `a` link color. */
-      .config-toc-item > a {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: var(--text-color);
-
-        &:hover {
-          color: var(--text-color-highlight);
-        }
-      }
-
-      /* The section entries carry an icon and head the headers that belong to
-         them, so they stand out from the README's own headers below. */
-      .config-toc-level-1 > a {
-        color: var(--text-color-highlight);
-      }
-
-      /* A README's own top-level headers sit flush with the section entries at
-         the base 15px nav padding; only headers below them are indented. */
-      .config-toc-level-3 > a {
-        padding-left: 27px;
-      }
-      .config-toc-level-4 > a {
-        padding-left: 39px;
-      }
-      .config-toc-level-5 > a {
-        padding-left: 51px;
-      }
-      .config-toc-level-6 > a {
-        padding-left: 63px;
-      }
+      min-height: 0;
+      flex: 1 1 auto;
+      margin: 0;
     }
-
-    .panels-packages {
-      flex-grow: 1;
-      overflow: auto;
-      height: 0;
-
-      li + li {
-        margin-top: 0;
-      }
-
-      li > a {
-        border-radius: 1px !important;
-        padding: 12px 14px;
-        font-weight: bold;
-        line-height: 16px;
-        box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 7%);
-
-        &:hover {
-          opacity: 1;
-          box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 7%) !important;
-        }
-      }
-
-      li:first-child {
-        margin-top: 2px;
-      }
-      li:last-child {
-        margin-bottom: 10px;
-      }
-
-      li.active a,
-      li.active a:hover {
-        opacity: 1;
-        box-shadow: 0 0 0 1px var(--accent-indicator-color) !important;
-
-        .package-author,
-        .package-version {
-          color: var(--text-color-selected);
-        }
-      }
-
-      .package-version {
-        line-height: 16px;
-        margin-left: 5px;
-        font-weight: normal;
-        color: var(--text-color-subtle);
-      }
-
-      .package-author {
-        font-weight: normal;
-        display: block;
-        color: var(--text-color-subtle);
-      }
+    .config-toc-list {
+      margin: 0;
     }
-
-    .button-area {
-      margin: 15px; /* same as nav */
-      > .btn {
-        width: 100%;
-      }
+    .config-package-name {
+      padding: var(--ui-spacing) var(--ui-panel-padding);
+      font-weight: bold;
+      overflow-wrap: anywhere;
     }
-
     .nav > li {
       margin-top: 0;
       > a {
-        border-radius: 0;
+        cursor: default;
+        margin-inline: calc(var(--ui-spacing) / 2);
+        padding-inline: calc(var(--ui-panel-padding) - var(--ui-spacing) / 2);
+        border-radius: calc(2 * var(--ui-border-radius));
         white-space: nowrap;
 
         &:hover {
@@ -618,13 +504,17 @@
     }
 
     .nav > li.active > a {
-      color: var(--text-color-selected);
-      background-color: var(--background-color-selected);
+      color: var(--text-color-highlight);
+      background-color: var(--settings-accent-tint);
+      font-weight: 600;
     }
   }
 
   .panels {
-    flex: 8.4;
+    grid-row: 2;
+    grid-column: 2;
+    flex: 1;
+    min-height: 0;
     flex-flow: column;
     display: flex;
     position: relative;
@@ -670,6 +560,7 @@
       margin-top: 0.75em;
     }
 
+    .chapter-properties,
     .control-group + .control-group {
       margin-top: 1.5em;
     }
@@ -688,11 +579,6 @@
   }
 
   .package-detail {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-
     .package-keymap-table,
     .package-grammars-table,
     .package-snippets-table {
@@ -798,63 +684,35 @@
   }
 
   .themes-panel {
-    .control-group {
-      margin-top: calc(var(--ui-spacing) * 3);
-    }
     .themes-picker {
-      display: flex;
-      flex-wrap: wrap;
-      margin: 0 calc(-1 * var(--ui-spacing));
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      gap: var(--ui-panel-padding);
+      margin-top: var(--ui-panel-padding);
     }
     .themes-picker-item {
-      flex: 1;
-      min-width: 320px; /* Enough for the UI Theme description */
-      padding: 0 var(--ui-spacing);
-      .controls {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
+      min-width: 0;
     }
-    .theme-mode-item {
-      flex-basis: 100%;
-      .select-box.form-control {
-        max-width: 320px;
-      }
-    }
-    .theme-pair .controls {
-      justify-content: flex-start;
-    }
-    .theme-pair-select {
-      margin-top: var(--ui-spacing);
-      .theme-description {
-        margin-bottom: calc(var(--ui-spacing) / 2);
-      }
+    .setting-title {
+      margin-bottom: calc(var(--ui-spacing) / 2);
     }
     .theme-active-badge {
-      margin-left: calc(var(--ui-spacing) / 2);
+      margin-left: var(--ui-spacing);
+      font-size: 0.75em;
+      font-weight: normal;
       vertical-align: middle;
+      color: var(--accent-link-color);
+      background-color: var(--settings-accent-tint);
+    }
+    .select-container .form-control {
+      flex: 1;
+      min-width: 0;
     }
   }
 
   .packages {
     display: flex;
     flex-flow: column;
-
-    .themes-label {
-      font-size: 1.25em;
-      font-weight: bold;
-    }
-
-    .theme-chooser {
-      padding-top: calc(var(--ui-spacing) * 2);
-    }
-
-    .theme-description {
-      -webkit-user-select: none;
-      cursor: default;
-    }
 
     .package-container {
       width: 100%;
@@ -1030,17 +888,6 @@
     margin-left: calc(var(--ui-spacing) / 2);
   }
 
-  .keybindings-heading-row {
-    display: flex;
-    gap: var(--ui-spacing);
-    align-items: center;
-    justify-content: space-between;
-
-    .section-heading {
-      margin-bottom: 0;
-    }
-  }
-
   .keybinding-panel {
     container-type: inline-size;
 
@@ -1052,26 +899,28 @@
   .keybindings-actions {
     display: flex;
     gap: calc(var(--ui-spacing) / 2);
-    flex-wrap: wrap;
+    flex: none;
+    margin-left: auto;
   }
 
   .keybindings-help {
-    margin: var(--ui-spacing) 0 0;
+    margin: 0;
   }
 
   .keybindings-search-row {
     display: flex;
     gap: calc(var(--ui-spacing) / 2);
-    align-items: stretch;
+    align-items: center;
+    margin-block: var(--ui-panel-padding) var(--ui-spacing);
 
     .editor-container {
       flex: 1;
-      margin-bottom: var(--ui-spacing);
+      min-width: 0;
+      margin: 0;
     }
 
     > .btn {
       flex: none;
-      margin-top: calc(var(--ui-spacing) * 2);
     }
   }
 
@@ -1183,14 +1032,6 @@
 }
 
 @container (max-width: 650px) {
-  .keybindings-heading-row {
-    display: block;
-  }
-
-  .keybindings-actions {
-    margin-top: var(--ui-spacing);
-  }
-
   .keybindings-table {
     display: block;
 
@@ -1314,31 +1155,333 @@
   }
 }
 
-.settings-view .settings-heading-row {
+/* Keep a single header above both scrollports. */
+.settings-view > .settings-navigation {
+  position: relative;
+  z-index: 102;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  min-width: 0;
+  min-height: var(--settings-title-height);
+  box-sizing: border-box;
+  background-color: var(--level-2-color);
+  color: var(--text-color);
+  border-bottom: 1px solid var(--base-border-color);
+  container: settings-header / inline-size;
+
+  .config-shortcuts,
+  .config-back-row {
+    display: flex;
+    align-items: center;
+    width: var(--settings-sidebar-width);
+    flex: none;
+    box-sizing: border-box;
+    padding-inline: var(--ui-spacing);
+  }
+
+  .config-shortcuts {
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .config-shortcuts > button,
+  .config-back {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: calc(2 * var(--ui-border-radius));
+    background: transparent;
+    cursor: default;
+
+    &[hidden] {
+      display: none;
+    }
+    &::before {
+      margin: 0;
+    }
+    &:hover {
+      background: var(--background-color-highlight);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent-indicator-color);
+    }
+    &[aria-current="page"] {
+      background: var(--settings-accent-tint);
+    }
+  }
+
+  .settings-heading-row {
+    min-width: 0;
+    flex: 1;
+    min-height: calc(var(--settings-title-height) - 1px);
+    padding-inline: var(--panel-inset);
+    gap: var(--ui-spacing);
+  }
+
+  .settings-path {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: var(--ui-spacing);
+    flex: 0 1 28em;
+    &,
+    .settings-category,
+    .settings-chapter-name {
+      cursor: default;
+      user-select: none;
+    }
+  }
+  .settings-path:only-child {
+    flex: 1;
+  }
+  .settings-category {
+    display: flex;
+    align-items: center;
+    max-width: 50%;
+    flex: none;
+    margin: 0;
+    &::before {
+      margin-right: var(--ui-panel-icon-spacing);
+    }
+  }
+
+  .settings-category > span,
+  .settings-chapter-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .settings-category,
+  .settings-chapter-name {
+    font-size: 1.4em;
+    font-weight: bold;
+    color: var(--text-color-highlight);
+  }
+  .settings-path:has(> .settings-chapter-name:empty) {
+    .settings-category {
+      max-width: 100%;
+    }
+    .icon-chevron-right {
+      display: none;
+    }
+  }
+  .icon-chevron-right {
+    color: var(--text-color-subtle);
+    width: 12px;
+    flex: none;
+    text-align: center;
+  }
+}
+
+@container settings-header (width < 710px) {
+  .settings-view .keybindings-actions .btn {
+    > span {
+      display: none;
+    }
+    &::before {
+      margin-right: 0;
+    }
+  }
+}
+
+@container settings-header (width < 560px) {
+  .settings-view > .settings-navigation .settings-heading-row {
+    position: static;
+    padding-inline: var(--ui-spacing);
+  }
+  .settings-navigation .settings-path:has(.settings-chapter-name:not(:empty)) {
+    .settings-category > span,
+    .icon-chevron-right {
+      display: none;
+    }
+  }
+}
+
+.settings-view > .panels > .panels-item {
+  scroll-padding-top: var(--ui-spacing);
+  > .panel-title,
+  .settings-chapters > .settings-heading-row:empty {
+    display: none;
+  }
+
+  .panel-title + .section {
+    border-top: 0;
+    padding-block: var(--ui-panel-padding);
+  }
+  > .section.settings-panel {
+    padding-block: 0;
+    border-top: 0;
+  }
+  .settings-chapter {
+    padding-block: var(--ui-spacing);
+    > .section-body {
+      margin-block: var(--ui-spacing);
+    }
+  }
+  :is(.settings-chapter, .chapter) > .panel-title {
+    &,
+    > span {
+      cursor: default;
+      user-select: none;
+    }
+    margin: 0;
+    padding-block: var(--ui-spacing);
+    color: var(--text-color-highlight);
+    font-size: 1.25em;
+    font-weight: bold;
+    border-bottom: 1px solid var(--base-border-color);
+  }
+  .chapter > .panel-title {
+    margin-inline: var(--panel-inset);
+    padding-top: var(--ui-panel-padding);
+  }
+  &.package-detail {
+    .section {
+      padding-block: var(--ui-panel-padding);
+      border-top: none;
+    }
+    .section > .section-heading,
+    .section > .section-container > :is(.settings-heading-row, .section-heading) {
+      cursor: default;
+      user-select: none;
+      margin: 0 0 var(--ui-panel-padding);
+      border-bottom: 1px solid var(--base-border-color);
+      min-height: var(--settings-title-height);
+      display: flex;
+      align-items: center;
+      &.section-heading {
+        font-size: 1.4em;
+        &::before {
+          position: static;
+        }
+      }
+    }
+  }
+}
+
+.settings-view .inventory-sources {
+  display: flex;
   flex-wrap: wrap;
+  margin-bottom: var(--ui-panel-padding);
+}
+
+.settings-view .inventory-source {
+  font-size: 0.75em;
+  color: var(--settings-secondary-text);
+  background-color: color-mix(in srgb, var(--text-color) 6%, transparent);
+  padding: 0.1em 0.5em;
+  border-radius: var(--ui-border-radius);
+  margin-left: var(--ui-spacing);
+  font-weight: normal;
+}
+
+.settings-view .package-list-actions {
+  display: flex;
   gap: var(--ui-spacing);
+  align-items: center;
+  margin-bottom: var(--ui-panel-padding);
+
+  .editor-container {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
 }
 
-.settings-view .settings-panel .settings-heading-row > .section-heading {
-  flex: 0 1 auto;
-  margin-bottom: 0;
+.settings-view .settings-heading-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-panel-padding);
+  min-height: var(--settings-title-height);
+
+  .settings-heading-label {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    contain: paint;
+    margin: 0;
+    font-size: 1.4em;
+    font-weight: bold;
+    color: var(--text-color-highlight);
+    line-height: 1.1;
+
+    &::before {
+      margin-right: var(--ui-panel-icon-spacing);
+    }
+  }
 }
 
-.settings-view .settings-heading-row > .settings-scope-control {
+.settings-view .settings-scope-tools {
+  container: scope-tools / inline-size;
+  flex: 1;
+  min-width: 32px;
+  max-width: 37em;
+  margin-left: auto;
+  font-weight: normal;
+  line-height: normal;
+  color: var(--text-color);
+}
+
+.settings-view .settings-scope-more {
+  display: none;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  margin-left: auto;
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.settings-view .settings-scope-control {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  column-gap: inherit;
-  flex: 1 1 340px;
+  column-gap: var(--ui-spacing);
   min-width: 0;
-  max-width: 640px;
-  margin-left: auto;
 }
 
-.settings-view input.settings-target-checkbox[type="checkbox"] {
-  margin: 0;
+@container scope-tools (width < 28em) {
+  .settings-view .settings-scope-more {
+    display: flex;
+    align-items: center;
+  }
+
+  .settings-view .settings-scope-more[aria-expanded="false"] + .settings-scope-control {
+    display: none;
+  }
+
+  .settings-view .settings-scope-control {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: var(--ui-spacing);
+    width: min(100% - 2 * var(--ui-spacing), 36em);
+    box-sizing: border-box;
+    padding: var(--ui-spacing);
+    border: 1px solid var(--overlay-border-color);
+    border-radius: var(--ui-border-radius);
+    background: var(--overlay-background-color);
+    box-shadow: var(--menu-box-shadow, 0 2px 8px rgb(0 0 0 / 16%));
+  }
+}
+
+@container scope-tools (width >= 28em) {
+  .settings-view .settings-scope-error:not(:empty) {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: 100cqi;
+    padding: var(--ui-spacing);
+    background: var(--overlay-background-color);
+    border: 1px solid var(--overlay-border-color);
+    border-radius: var(--ui-border-radius);
+  }
 }
 
 .settings-view .predefined-values-editor {
@@ -1433,14 +1576,13 @@
 }
 
 .settings-view .settings-modified-empty,
-.settings-view .modified-only .control-group:not(:has(.scope-override-toggle:checked)) {
+.settings-view
+  .modified-only
+  :is(.settings-chapter, .control-group):not(:has(.scope-override-toggle:checked)) {
   display: none;
 }
 
-.settings-view
-  .modified-only
-  .section-body:not(:has(.scope-override-toggle:checked))
-  > .settings-modified-empty {
+.settings-view .modified-only:not(:has(.scope-override-toggle:checked)) > .settings-modified-empty {
   display: block;
 }
 
@@ -1470,16 +1612,23 @@
   }
 }
 
-.settings-view .scope-inherited > .controls {
-  opacity: 0.55;
+/* The title can still be copied and the description is always relevant. */
+.settings-view :where(.scope-inherited > .controls) .setting-title {
+  color: color-mix(in srgb, var(--text-color) 80%, var(--text-color-subtle));
+}
 
-  /* The whole row is already dimmed. Use the same input palette for both fields. */
+.settings-view .scope-inherited > .controls {
+  input:disabled {
+    opacity: 0.55;
+  }
+
+  /* Dim just the inputs, with the same palette for both field types. */
   .select-box.form-control:disabled,
   lumine-text-editor[mini].scope-inherited-control {
     opacity: 1;
-    color: var(--text-color);
-    background-color: var(--input-background-color);
-    border-color: var(--input-border-color);
+    color: var(--settings-secondary-text);
+    background-color: color-mix(in srgb, var(--input-background-color) 50%, var(--level-2-color));
+    border-color: color-mix(in srgb, var(--input-border-color) 65%, var(--level-2-color));
     box-shadow: none;
   }
 

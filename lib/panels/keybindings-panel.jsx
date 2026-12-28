@@ -51,6 +51,11 @@ module.exports = class KeybindingsPanel {
       lumine.views.addWindowParticipant(this.element, this),
     );
     this.disposables.add(this.handlePanelEvents());
+    for (const button of [this.refs.openKeymapButton, this.refs.resolverButton]) {
+      const label = button.textContent.trim();
+      button.setAttribute("aria-label", label);
+      this.disposables.add(lumine.tooltips.add(button, { title: label }));
+    }
     this.disposables.add(
       lumine.scrollbars.bindNavigation(this.element, {
         wheel: true,
@@ -88,27 +93,22 @@ module.exports = class KeybindingsPanel {
   render() {
     return (
       <div className="panels-item" tabIndex="-1">
+        <h1 className="panel-title icon icon-keyboard">
+          <span>Keybindings</span>
+        </h1>
         <section className="keybinding-panel section">
-          <div className="keybindings-heading-row">
-            <div className="section-heading icon icon-keyboard">Keybindings</div>
-            <div className="keybindings-actions">
-              <button
-                ref="openKeymapButton"
-                type="button"
-                className="btn btn-default icon icon-file-code"
-              >
-                Open Keymap
-              </button>
-              <button
-                ref="resolverButton"
-                type="button"
-                className="btn btn-default icon icon-pulse"
-              >
-                Keybinding Resolver
-              </button>
-            </div>
+          <div className="keybindings-actions">
+            <button
+              ref="openKeymapButton"
+              type="button"
+              className="btn btn-default icon icon-file-code"
+            >
+              <span>Open Keymap</span>
+            </button>
+            <button ref="resolverButton" type="button" className="btn btn-default icon icon-pulse">
+              <span>Keybinding Resolver</span>
+            </button>
           </div>
-
           <p className="text text-subtle keybindings-help">
             Search registered shortcuts, copy an override, or inspect context-dependent resolution.
           </p>

@@ -12,7 +12,7 @@ const bindModifiedFilter = require("../settings/modified-filter");
 
 const MODIFIED_TOKEN = /(?:^|\s)@modified(?=\s|$)/gi;
 
-const CORE_NAMESPACES = new Set(["core", "editor", "git"]);
+const { panels, destination } = require("../navigation");
 const MAX_RESULTS = 100;
 
 module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
@@ -25,17 +25,19 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     this.activeFilter = "all";
     this.settingsSchema = lumine.config.schema.properties;
 
+    this.categories = panels.filter(
+      (panel) =>
+        panel.namespace || panel.id === "Packages" || (panel.id === "System" && panel.enabled()),
+    );
     etch.initialize(this);
     this.refs.searchEditor.element.setAttribute("aria-label", "Search settings");
-    this.filterButtons = {
-      all: this.refs.allFilter,
-      core: this.refs.coreFilter,
-      editor: this.refs.editorFilter,
-      packages: this.refs.packagesFilter,
-    };
-    for (const [filter, button] of Object.entries(this.filterButtons)) {
-      button.dataset.searchFilter = filter;
+    this.filterButtons = { all: this.refs.allFilter };
+    for (const { id, namespace } of this.categories) {
+      const key = namespace ?? id.toLowerCase();
+      this.filterButtons[key] = this.refs[key + "Filter"];
     }
+    for (const [key, button] of Object.entries(this.filterButtons))
+      button.dataset.searchFilter = key;
     this.updateFilterButtons();
 
     this.subscriptions = new CompositeDisposable();
@@ -114,9 +116,11 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   render() {
     return (
       <div className="panels-item search-settings-panel" tabIndex="-1">
+        <h1 className="panel-title icon icon-search">
+          <span>Search Settings</span>
+        </h1>
         <section className="section">
           <div className="section-container">
-            <div className="section-heading icon icon-search">Search Settings</div>
             <p className="search-settings-help text-subtle">
               Find settings by name, description, or configuration key.
             </p>
@@ -143,15 +147,15 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
                 <button ref="allFilter" type="button" className="btn selected">
                   All Categories
                 </button>
-                <button ref="coreFilter" type="button" className="btn">
-                  Core
-                </button>
-                <button ref="editorFilter" type="button" className="btn">
-                  Editor
-                </button>
-                <button ref="packagesFilter" type="button" className="btn">
-                  Packages
-                </button>
+                {this.categories.map(({ id, label, namespace }) => (
+                  <button
+                    ref={(namespace ?? id.toLowerCase()) + "Filter"}
+                    type="button"
+                    className="btn"
+                  >
+                    {label ?? id}
+                  </button>
+                ))}
               </div>
 
               <div ref="modificationGroup" />
@@ -301,8 +305,8 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       : undefined;
     const rankedResults = this.collectSettings(this.settingsSchema, overrides).filter((setting) => {
       if (filter === "all") return true;
-      if (filter === "packages") return !CORE_NAMESPACES.has(setting.namespace);
-      return setting.namespace === filter;
+      const { panel } = destination(setting.path);
+      return (panel?.namespace ?? panel?.id.toLowerCase() ?? "packages") === filter;
     });
 
     if (!searchTerm) return this.renderResults(rankedResults, searchTerm);
@@ -322,11 +326,14 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
   parseQuery(text) {
     const stripped = text.replace(MODIFIED_TOKEN, "").trim();
-    const prefix = /^(core|editor|packages):\s*/i.exec(stripped);
+    const prefix = /^(general|core|editor|git|appearance|system|packages):\s*/i.exec(stripped);
     return {
       modified: stripped !== text.trim(),
       searchTerm: prefix ? stripped.slice(prefix[0].length).trim() : stripped,
-      filter: prefix ? prefix[1].toLowerCase() : this.activeFilter,
+      filter: prefix
+        ? ({ general: "core", appearance: "theme" }[prefix[1].toLowerCase()] ??
+          prefix[1].toLowerCase())
+        : this.activeFilter,
     };
   }
 

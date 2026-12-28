@@ -58,15 +58,26 @@ describe("SettingsPanel scope marker layout", () => {
     await lumine.packages.deactivatePackage("settings-view");
   });
 
-  it("keeps the same gap on both sides of the scope field", () => {
+  it("limits the scope field and keeps the controls together on the right", () => {
     wrapper.style.width = "960px";
     const bounds = (selector) => wrapper.querySelector(selector).getBoundingClientRect();
     for (const gap of [8, 12]) {
       wrapper.style.setProperty("--ui-spacing", `${gap}px`);
       const field = bounds(".settings-scope-editor");
-      assert.equal(field.left - bounds(".settings-target-checkbox").right, gap);
+      const title = bounds(".settings-heading-label");
+      assert.equal(bounds(".settings-scope-more").width, 0);
+      assert.ok(title.right < bounds(".settings-local-toggle").left);
+      assert.ok(Math.abs(title.top + title.height / 2 - (field.top + field.height / 2)) <= 1);
+      assert.equal(field.left - bounds(".settings-local-toggle").right, gap);
       assert.equal(bounds(".settings-modified-filters").left - field.right, gap);
     }
+    const field = bounds(".settings-scope-editor");
+    const row = bounds(".settings-heading-row");
+    wrapper.style.width = "1440px";
+    const wider = bounds(".settings-scope-editor");
+    assert.equal(wider.width, field.width);
+    assert.equal(wider.right - field.right, bounds(".settings-heading-row").right - row.right);
+    assert.equal(bounds(".settings-modified-filters").right, bounds(".settings-heading-row").right);
   });
 
   const find = (key) =>
@@ -111,25 +122,60 @@ describe("SettingsPanel scope marker layout", () => {
     }
   });
 
-  it("moves the entire scope and filter row below a narrow heading", () => {
+  it("opens the scope controls from a narrow heading without moving the settings", () => {
     const rect = (selector) => wrapper.querySelector(selector).getBoundingClientRect();
     const error = wrapper.querySelector(".settings-scope-error");
+    const more = wrapper.querySelector(".settings-scope-more");
     for (const width of [420, 350]) {
       wrapper.style.width = `${width}px`;
+      const start = rect(".section-body").top;
+      assert.ok(more.getBoundingClientRect().width > 0);
+      assert.equal(rect(".settings-scope-editor").width, 0);
+      more.click();
+      assert.equal(more.getAttribute("aria-expanded"), "true");
+      assert.equal(rect(".section-body").top, start);
       error.textContent = width === 350 ? "Invalid scope" : "";
-      const heading = rect(".section-heading");
-      const checkbox = rect(".settings-target-checkbox");
+      const heading = rect(".settings-heading-label");
+      const local = rect(".settings-local-toggle");
       const editor = rect(".settings-scope-editor");
       const filters = rect(".settings-modified-filters");
       assert.ok(editor.top >= heading.bottom);
       assert.ok(editor.width > 32);
-      assert.ok(checkbox.right < editor.left && editor.right < filters.left);
+      assert.ok(local.right < editor.left && editor.right < filters.left);
       assert.ok(filters.right <= rect(".settings-heading-row").right + 1);
-      for (const item of [checkbox, filters]) {
+      for (const item of [local, filters]) {
         assert.ok(Math.abs(item.top + item.height / 2 - (editor.top + editor.height / 2)) <= 1);
       }
       if (error.textContent) assert.ok(error.getBoundingClientRect().top >= editor.bottom);
+      lumine.commands.dispatch(
+        wrapper.querySelector(".settings-scope-editor lumine-text-editor"),
+        "core:cancel",
+      );
+      assert.equal(more.getAttribute("aria-expanded"), "false");
     }
+  });
+
+  it("keeps the same draft, target and filter when the header changes width", async () => {
+    const more = wrapper.querySelector(".settings-scope-more");
+    const picker = wrapper.querySelector(".settings-scope-editor lumine-text-editor").getModel();
+    more.click();
+    wrapper.querySelector(".settings-local-toggle").click();
+    wrapper.querySelector(".settings-modified-filter").click();
+    picker.setText(".source.js");
+    await waitForFrames(() => more.getBoundingClientRect().width > 0);
+    wrapper.style.width = "960px";
+    await waitForFrames(() => more.getAttribute("aria-expanded") === "false");
+    assert.equal(picker.getText(), ".source.js");
+    assert.equal(scopeContext.getTarget(), "window");
+    assert.equal(scopeContext.getModifiedOnly(), true);
+    wrapper.style.width = "420px";
+    more.click();
+    assert.equal(
+      wrapper.querySelector(".settings-scope-editor lumine-text-editor").getModel(),
+      picker,
+    );
+    wrapper.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    assert.equal(more.getAttribute("aria-expanded"), "false");
   });
 
   it("filters nested groups live and reports an empty scope", () => {

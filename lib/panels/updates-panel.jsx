@@ -30,18 +30,20 @@ module.exports = class UpdatesPanel {
   render() {
     return (
       <div className="panels-item" tabIndex="-1">
+        <h1 className="panel-title icon icon-cloud-download">
+          <span>Available Updates</span>
+        </h1>
         <section className="section">
           <div className="section-container">
-            <div className="section-heading icon icon-cloud-download">
-              Available Updates
-              <span ref="updateCount" className="section-heading-count badge badge-flexible" />
+            <div className="package-list-actions">
               <button
                 type="button"
-                className="icon-sync section-heading-refresh native-key-bindings"
-                aria-label="Check for updates"
-                title="Check for updates"
+                className="btn icon icon-sync native-key-bindings"
                 onclick={() => this.loadUpdates()}
-              />
+              >
+                Check for updates
+              </button>
+              <span ref="updateCount" className="section-heading-count badge badge-flexible" />
             </div>
             <div ref="updatesContainer" className="container package-container" />
             <div ref="statusMessage" className="alert alert-info" style={{ display: "none" }} />

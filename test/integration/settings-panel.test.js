@@ -1148,35 +1148,39 @@ describe("SettingsPanel", () => {
 
     it("switches editing targets without writing or replacing controls", (t) => {
       const sizeEditor = editorFor("size");
-      const target = settingsPanel.element.querySelector(".settings-target-checkbox");
+      const target = settingsPanel.element.querySelector(".settings-local-toggle");
       t.mock.method(lumine.config, "set");
       t.mock.method(lumine.config, "unset");
 
-      assert.equal(target.checked, false);
+      assert.equal(target.tagName, "BUTTON");
+      assert.equal(target.textContent, "Local");
+      assert.equal(target.getAttribute("aria-pressed"), "false");
+      assert.ok(!target.classList.contains("selected"));
       assert.ok(target.nextElementSibling.classList.contains("settings-scope-editor"));
-      assert.ok(target.getAttribute("aria-label").includes("unchecked uses global settings"));
       assert.equal(target.getAttribute("title") || "", "");
       const tooltips = lumine.tooltips.findTooltips(target);
       assert.equal(tooltips.length, 1);
       assert.ok(tooltips[0].options.title.includes("until reload or close"));
-      assert.ok(
-        tooltips[0].options.title.includes("Unchecked: global settings shared by all windows"),
-      );
-      assert.equal(tooltips[0].options.trigger, "hover focus");
+      assert.ok(tooltips[0].options.title.includes("global settings"));
+      assert.equal(tooltips[0].options.trigger, "hover");
+      assert.ok(tooltips[0].options.delay.show > 0);
       assert.equal(settingsPanel.element.querySelector(".settings-target-description"), null);
       assert.ok(!settingsPanel.element.textContent.includes("Apply to"));
-      target.checked = true;
-      target.dispatchEvent(new Event("change"));
+      target.click();
+      assert.equal(target.getAttribute("aria-pressed"), "true");
+      assert.ok(target.classList.contains("selected"));
       assert.equal(scopeContext.getTarget(), "window");
       assert.equal(toggleFor("size").hidden, false);
       assert.equal(toggleFor("size").checked, false);
       assert.equal(sizeEditor.isReadOnly(), true);
-      target.checked = false;
-      target.dispatchEvent(new Event("change"));
+      target.click();
+      assert.equal(scopeContext.getTarget(), "global");
+      assert.equal(target.getAttribute("aria-pressed"), "false");
+      assert.ok(!target.classList.contains("selected"));
       tick(sizeEditor.getBuffer().getStoppedChangingDelay());
 
       assert.equal(editorFor("size"), sizeEditor);
-      assert.equal(settingsPanel.element.querySelector(".settings-target-checkbox"), target);
+      assert.equal(settingsPanel.element.querySelector(".settings-local-toggle"), target);
       assert.equal(sizeEditor.isReadOnly(), true);
       assert.equal(toggleFor("size").hidden, false);
       assert.equal(lumine.config.set.mock.callCount(), 0);

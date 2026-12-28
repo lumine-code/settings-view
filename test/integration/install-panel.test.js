@@ -44,8 +44,8 @@ describe("InstallPanel", function () {
   it("uses one repository input for packages and themes", function () {
     assert.equal(panel.refs.searchPackagesButton, undefined);
     assert.equal(panel.refs.searchThemesButton, undefined);
-    assert.ok(panel.refs.installHeading.textContent.includes("Install Packages"));
-    assert.ok(panel.refs.browseHeading.textContent.includes("Packages"));
+    assert.ok(panel.refs.installHeading.textContent.includes("Catalog Sources"));
+    assert.ok(panel.refs.browseHeading.textContent.includes("Browse"));
   });
 
   it("keeps legacy package and theme install URIs as source aliases", function () {

@@ -64,7 +64,7 @@ describe("PackageDetailView", function () {
     view = new PackageDetailView(pack, new SettingsView(), packageManager);
 
     // Perhaps there are more things to assert here.
-    assert.equal(view.refs.title.textContent, "Package With Config");
+    assert.equal(view.refs.title.textContent, "Overview");
   });
 
   it("renders the initial README once", (testContext) => {
@@ -107,7 +107,7 @@ describe("PackageDetailView", function () {
 
     // The sidebar table of contents is the navigation: one entry per section, in
     // list order, and clicking it scrolls there.
-    const sections = showToc.mock.calls.at(-1).arguments[0].filter((entry) => entry.level === 1);
+    const sections = showToc.mock.calls.at(-1).arguments[0];
     assert.deepEqual(
       sections.map((entry) => entry.label),
       ["Settings", "README"],
@@ -147,10 +147,7 @@ describe("PackageDetailView", function () {
       "File Types: tst",
     );
     assert.equal(grammarSection.style.display, "");
-    const labels = showToc.mock.calls
-      .at(-1)
-      .arguments[0].filter((entry) => entry.level === 1)
-      .map((entry) => entry.label);
+    const labels = showToc.mock.calls.at(-1).arguments[0].map((entry) => entry.label);
     assert.ok(labels.includes("Grammars"));
   });
 
@@ -179,11 +176,7 @@ describe("PackageDetailView", function () {
 
     const sectionKeys = () =>
       Array.from(view.refs.sections.children).map((element) => element.dataset.section);
-    const listedSections = () =>
-      showToc.mock.calls
-        .at(-1)
-        .arguments[0].filter((entry) => entry.level === 1)
-        .map((e) => e.label);
+    const listedSections = () => showToc.mock.calls.at(-1).arguments[0].map((e) => e.label);
     assert.ok(sectionKeys().includes("settings"));
 
     // Disabling the package takes effect in the panel that is open: a disabled
@@ -271,7 +264,7 @@ describe("PackageDetailView", function () {
       assert.equal(docsSection().style.display, "none");
     });
 
-    it("nests the document headers under its entry in the table of contents", (testContext) => {
+    it("keeps document headings inside Documentation and links the section once", (testContext) => {
       const settingsView = new SettingsView();
       const showToc = testContext.mock.method(settingsView, "showTableOfContents");
       openDetailView("package-with-docs", settingsView);
@@ -280,22 +273,13 @@ describe("PackageDetailView", function () {
 
       // One entry for the section, last of the list.
       assert.deepEqual(
-        entries.filter((entry) => entry.level === 1).map((entry) => entry.label),
+        entries.map((entry) => entry.label),
         ["Settings", "README", "Documentation"],
       );
 
-      // The documents' own headers follow it, nested just as the README's are.
-      const header = (label) => entries.filter((entry) => entry.label === label);
-      assert.equal(header("a.provider")[0].level, 2);
-      assert.equal(header("b.provider")[0].level, 2);
-      assert.equal(header("Contract").length, 2);
-      assert.equal(header("Contract")[0].level, 3);
-      assert.equal(header("Contract")[0].icon, "icon-chevron-right");
-
-      // Clicking a header scrolls to it in the list.
-      const heading = docsSection().querySelector("h1");
-      const scrollIntoView = testContext.mock.method(heading, "scrollIntoView", () => {});
-      header("a.provider")[0].onClick();
+      assert.equal(docsSection().querySelectorAll("h1").length, 2);
+      const scrollIntoView = testContext.mock.method(docsSection(), "scrollIntoView", () => {});
+      entries.at(-1).onClick();
       assert.ok(scrollIntoView.mock.callCount() > 0);
     });
 
@@ -563,7 +547,7 @@ describe("PackageDetailView", function () {
     assert.equal(view.packageCard.element.querySelector(".replace-button"), null);
   });
 
-  it("nests the README headers under its entry in the table of contents", function (testContext) {
+  it("keeps README headings inside the document and links the section once", function (testContext) {
     const settingsView = new SettingsView();
     const showToc = testContext.mock.method(settingsView, "showTableOfContents");
     const metadata = {
@@ -579,27 +563,17 @@ describe("PackageDetailView", function () {
     assert.ok(showToc.mock.callCount() > 0);
     const entries = showToc.mock.calls.at(-1).arguments[0];
 
-    // This package is not installed, so the README is the only section there is
-    // to list, and its own headers follow it indented one level below.
-    assert.equal(entries[0].label, "README");
-    assert.equal(entries[0].level, 1);
-    const header = (label) => entries.find((entry) => entry.label.includes(label));
-    assert.equal(header("Title").level, 2);
-    assert.equal(header("Features").level, 3);
-    assert.equal(header("Usage").level, 3);
-
-    // Every entry carries an icon: the sections their own, the headers a
-    // uniform marker.
-    assert.equal(
-      entries.every((entry) => entry.icon),
-      true,
+    assert.deepEqual(
+      entries.map((row) => row.label),
+      ["README"],
     );
-    assert.equal(header("Features").icon, "icon-chevron-right");
-
-    // Clicking a header scrolls to it in the list.
-    const heading = view.readmeView.packageReadme.querySelector("h2");
-    const scrollIntoView = testContext.mock.method(heading, "scrollIntoView", () => {});
-    header("Features").onClick();
+    assert.equal(view.readmeView.packageReadme.querySelectorAll("h2").length, 2);
+    const scrollIntoView = testContext.mock.method(
+      view.readmeView.element,
+      "scrollIntoView",
+      () => {},
+    );
+    entries[0].onClick();
     assert.ok(scrollIntoView.mock.callCount() > 0);
   });
 
@@ -736,8 +710,8 @@ describe("PackageDetailView", function () {
     globalThis.assertCalledWith(lumine.shell.openExternal, "mailto:issues@example.com");
   });
 
-  it("should show 'Install' as the first breadcrumb by default", function (testContext) {
+  it("returns to Install by default", function (testContext) {
     loadPackageFromRemote(testContext, "package-with-readme");
-    assert.equal(view.refs.breadcrumb.textContent, "Install");
+    assert.equal(view.backPanel, "Install");
   });
 });

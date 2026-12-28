@@ -3,7 +3,7 @@ const path = require("path");
 
 const fs = require("node:fs");
 const packageFiles = require("./package-files");
-const { formatPackageName, CompositeDisposable, Disposable } = require("lumine");
+const { CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 
 const PackageCard = require("./package-card");
@@ -12,7 +12,6 @@ const PackageGrammarsView = require("./package-grammars-view");
 const PackageKeymapView = require("./package-keymap-view");
 const PackageReadmeView = require("./package-readme-view");
 const PackageSnippetsView = require("./package-snippets-view");
-const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
 const SettingsPanel = require("../settings/settings-panel");
 const { openExternal, packageOrigin } = require("../utils");
 
@@ -20,8 +19,7 @@ const NORMALIZE_PACKAGE_DATA_README_ERROR = "ERROR: No README data found!";
 
 // The sections of the detail view, in the order they are listed. Each is
 // appended to `refs.sections` and they are all shown at once, as one long
-// scrolling list; the sidebar table of contents is the navigation, listing every
-// section with the rendered markdown's own headers nested under it.
+// scrolling list. The sidebar links to each non-empty section once.
 // Reading order: first what this package contributes to this install and
 // nowhere else — its settings, keybindings, grammars, and snippets, which is
 // what someone opens an installed package's details to reach — then the README,
@@ -56,6 +54,7 @@ module.exports = class PackageDetailView {
     this.disposables = new CompositeDisposable();
     this.previewMode = false;
     this.initialSection = null;
+    this.backPanel = "Install";
     etch.initialize(this);
     this.setupSections();
     this.loadPackage();
@@ -135,17 +134,6 @@ module.exports = class PackageDetailView {
     this.disposables.add(
       new Disposable(() => {
         this.refs.learnMoreButton.removeEventListener("click", learnMoreButtonClickHandler);
-      }),
-    );
-
-    const breadcrumbClickHandler = (event) => {
-      event.preventDefault();
-      this.settingsView.showPanel(this.breadcrumbBackPanel);
-    };
-    this.refs.breadcrumb.addEventListener("click", breadcrumbClickHandler);
-    this.disposables.add(
-      new Disposable(() => {
-        this.refs.breadcrumb.removeEventListener("click", breadcrumbClickHandler);
       }),
     );
   }
@@ -246,7 +234,7 @@ module.exports = class PackageDetailView {
     }
 
     if (this.settingsView && typeof this.settingsView.clearTableOfContents === "function") {
-      this.settingsView.clearTableOfContents();
+      this.settingsView.clearTableOfContents(this);
     }
 
     this.disposables.dispose();
@@ -308,13 +296,8 @@ module.exports = class PackageDetailView {
 
   update() {}
 
-  beforeShow(opts) {
-    if (opts.back == null) {
-      opts.back = "Install";
-    }
-
-    this.breadcrumbBackPanel = opts.back;
-    this.refs.breadcrumb.textContent = this.breadcrumbBackPanel;
+  beforeShow(opts = {}) {
+    this.backPanel = opts.back ?? "Install";
 
     // The opener may ask for a section (the card's Settings button opens straight
     // on the Settings section). The scroll itself waits for `show()`, once the
@@ -339,7 +322,7 @@ module.exports = class PackageDetailView {
   }
 
   focus() {
-    focusWithHiddenContent(this.element, this.element.children);
+    this.element.focus({ preventScroll: true });
   }
 
   render() {
@@ -374,60 +357,51 @@ module.exports = class PackageDetailView {
       );
     }
     return (
-      <div tabIndex="0" className="package-detail">
-        <ol ref="breadcrumbContainer" className="native-key-bindings breadcrumb" tabIndex="-1">
-          <li>
-            <a ref="breadcrumb" />
-          </li>
-          <li className="active">
-            <a ref="title" />
-          </li>
-        </ol>
+      <div tabIndex="0" className="package-detail panels-item">
+        <section className="section" ref="overview" dataset={{ section: "overview" }}>
+          <h1 className="section-heading icon icon-package" ref="title">
+            Overview
+          </h1>
+          <form className="section-container package-detail-view">
+            <div className="container package-container">{packageCardView}</div>
 
-        <div className="panels-item">
-          <section className="section">
-            <form className="section-container package-detail-view">
-              <div className="container package-container">{packageCardView}</div>
+            <div ref="buttons" className="btn-wrap-group hidden">
+              <button ref="learnMoreButton" className="btn btn-default icon icon-link">
+                View on GitHub
+              </button>
+              <button ref="issueButton" className="btn btn-default icon icon-bug">
+                Report Issue
+              </button>
+              <button ref="changelogButton" className="btn btn-default icon icon-squirrel">
+                CHANGELOG
+              </button>
+              <button ref="licenseButton" className="btn btn-default icon icon-law">
+                LICENSE
+              </button>
+              <button ref="noticesButton" className="btn btn-default icon icon-law">
+                Third-Party Notices
+              </button>
+              <button ref="openButton" className="btn btn-default icon icon-link-external">
+                View Code
+              </button>
+            </div>
 
-              <div ref="buttons" className="btn-wrap-group hidden">
-                <button ref="learnMoreButton" className="btn btn-default icon icon-link">
-                  View on GitHub
-                </button>
-                <button ref="issueButton" className="btn btn-default icon icon-bug">
-                  Report Issue
-                </button>
-                <button ref="changelogButton" className="btn btn-default icon icon-squirrel">
-                  CHANGELOG
-                </button>
-                <button ref="licenseButton" className="btn btn-default icon icon-law">
-                  LICENSE
-                </button>
-                <button ref="noticesButton" className="btn btn-default icon icon-law">
-                  Third-Party Notices
-                </button>
-                <button ref="openButton" className="btn btn-default icon icon-link-external">
-                  View Code
-                </button>
-              </div>
+            <p
+              ref="startupTime"
+              className="text icon icon-dashboard startup-time hidden"
+              tabIndex="-1"
+            />
 
-              <p
-                ref="startupTime"
-                className="text icon icon-dashboard startup-time hidden"
-                tabIndex="-1"
-              />
+            <div ref="errors" />
+          </form>
+        </section>
 
-              <div ref="errors" />
-            </form>
-          </section>
-
-          <div ref="sections" />
-        </div>
+        <div ref="sections" />
       </div>
     );
   }
 
   populate() {
-    this.refs.title.textContent = formatPackageName(this.pack.name);
     this.type = this.pack.metadata.theme ? "theme" : "package";
     this.updateInstalledState();
   }
@@ -673,7 +647,6 @@ module.exports = class PackageDetailView {
     if (pack.name && pack.name !== this.pack.name) {
       this.pack.name = pack.name;
       meta.name = pack.name;
-      this.refs.title.textContent = formatPackageName(pack.name);
     }
     // Settings, keymaps, grammars, and snippets belong to the installed version.
     // While a different version is selected, only the README is shown, re-fetched
@@ -783,56 +756,20 @@ module.exports = class PackageDetailView {
     this.updateSections();
   }
 
-  // Publishes the sections on show — and the rendered markdown's own headers,
-  // nested under it — to the sidebar TOC, which is how the long list is
-  // navigated. Only while this detail view is the visible panel, so an async
-  // README load for a panel the user has navigated away from does not hijack the
-  // sidebar.
   publishTableOfContents() {
-    if (!this.settingsView || typeof this.settingsView.showTableOfContents !== "function") return;
-    if (this.element.style.display === "none") return;
-
+    if (!this.settingsView?.showTableOfContents || this.element.style.display === "none") return;
     const entries = [];
     for (const [key, element] of this.sectionElements()) {
-      const meta = SECTION_META[key];
-      if (!meta || element.style.display === "none") continue;
+      if (!SECTION_META[key] || element.style.display === "none") continue;
       entries.push({
-        label: meta.label,
-        icon: meta.icon,
-        level: 1,
-        onClick: () => element.scrollIntoView(),
-      });
-      if (key === "docs") {
-        entries.push(...this.headingTableOfContents(this.docsView && this.docsView.packageDocs));
-      } else if (key === "readme") {
-        entries.push(
-          ...this.headingTableOfContents(this.readmeView && this.readmeView.packageReadme),
-        );
-      }
-    }
-    this.settingsView.showTableOfContents(entries);
-  }
-
-  // The headers of rendered markdown, nested one level below the entry they
-  // belong to. The top ones still align with that entry; only headers below them
-  // are indented. Levels deeper than the sidebar indents share the last one
-  // rather than running off it.
-  headingTableOfContents(container) {
-    const headings = container ? container.querySelectorAll("h1, h2, h3, h4, h5, h6") : [];
-    const entries = [];
-    for (const heading of headings) {
-      const label = heading.textContent.trim();
-      if (!label) continue;
-      entries.push({
-        label,
-        // A uniform sub-item marker, so every TOC row carries an icon and the
-        // labels align with the section entries above.
-        icon: "icon-chevron-right",
-        level: Math.min((Number(heading.tagName.slice(1)) || 1) + 1, 6),
-        onClick: () => heading.scrollIntoView(),
+        ...SECTION_META[key],
+        key,
+        element,
+        title: element.querySelector(".section-heading, .settings-heading-row"),
+        onClick: () => element.scrollIntoView({ block: "start" }),
       });
     }
-    return entries;
+    this.settingsView.showTableOfContents(entries, this);
   }
 
   subscribeToPackageManager() {

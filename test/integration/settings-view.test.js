@@ -399,6 +399,7 @@ describe("SettingsView", function () {
       globalThis.attachToDOM(view.element);
       view.initializePanels();
       assert.deepEqual(view.activePanel, { name: "Core", options: {} });
+      assert.equal(view.refs.searchShortcut.hidden, true);
       view.destroy();
     });
 
@@ -892,7 +893,7 @@ describe("SettingsView", function () {
       });
 
       settingsView.openSetting("core.uriHandlerRegistration");
-      globalThis.assertCalledWith(settingsView.showPanel, "URI Handling", {
+      globalThis.assertCalledWith(settingsView.showPanel, "System", {
         uri: "lumine://config/uri-handling",
       });
 
@@ -995,8 +996,8 @@ describe("SettingsView", function () {
         assert.equal(isDisplayed(panel.querySelector(".dark-ui-theme-settings")), true);
 
         panel.querySelector(".dark-ui-theme-settings").click();
-        const packageDetail = settingsView.element.querySelector(".package-detail li.active");
-        assert.equal(packageDetail.textContent, "UI Theme With Config");
+        const packageDetail = settingsView.element.querySelector(".config-package-name");
+        assert.equal(packageDetail.textContent, "ui-theme-with-config");
       });
     });
 
@@ -1006,8 +1007,8 @@ describe("SettingsView", function () {
         assert.equal(isDisplayed(panel.querySelector(".dark-syntax-theme-settings")), true);
 
         panel.querySelector(".dark-syntax-theme-settings").click();
-        const packageDetail = settingsView.element.querySelector(".package-detail li.active");
-        assert.equal(packageDetail.textContent, "Syntax Theme With Config");
+        const packageDetail = settingsView.element.querySelector(".config-package-name");
+        assert.equal(packageDetail.textContent, "syntax-theme-with-config");
       });
     });
   });

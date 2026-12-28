@@ -39,7 +39,6 @@ module.exports = class UriHandlerPanel {
 
     this.subscriptions = new CompositeDisposable();
     this.subscriptions.add(
-      lumine.scrollbars.bindNavigation(this.element, { wheel: true }),
       lumine.uriHandlers.onHistoryChange(() => {
         this.uriHistory = lumine.uriHandlers.getRecentlyHandledURIs();
         etch.update(this);
@@ -49,6 +48,7 @@ module.exports = class UriHandlerPanel {
   }
 
   destroy() {
+    this.destroyed = true;
     this.subscriptions.dispose();
     return etch.destroy(this);
   }
@@ -59,72 +59,78 @@ module.exports = class UriHandlerPanel {
     const schema = lumine.config.getSchema("core.uriHandlerRegistration");
 
     return (
-      <div className="panels-item" tabIndex="0">
-        <form className="general-panel section">
-          <div className="settings-panel">
-            <div className="section-container">
-              <div className="block section-heading icon icon-device-desktop">URI Handling</div>
-              <div className="text icon icon-question">
-                These settings determine how Lumine handles lumine:// URIs.
-              </div>
-              <div className="section-body">
-                <div className="control-group">
-                  <div className="controls">
-                    <label className="control-label">
-                      <div className="setting-title">URI Handler Registration</div>
-                      <div className="setting-description">
-                        {this.renderRegistrationDescription()}
-                      </div>
-                    </label>
-                    <button
-                      className="btn btn-primary"
-                      disabled={!isSupported() || this.isDefaultProtocolClient}
-                      style={{ fontSize: "1.25em", display: "block" }}
-                      onClick={this.handleBecomeProtocolClient}
-                    >
-                      Register as default lumine:// protocol handler
-                    </button>
-                  </div>
+      <div>
+        <section className="chapter">
+          <h1 className="panel-title icon icon-link">
+            <span>URI Handling</span>
+          </h1>
+          <form className="general-panel section">
+            <div className="settings-panel">
+              <div className="section-container">
+                <div className="text icon icon-question">
+                  These settings determine how Lumine handles lumine:// URIs.
                 </div>
-
-                <div className="control-group">
-                  <div className="controls">
-                    <label className="control-label">
-                      <div className="setting-title">Default Registration</div>
-                      <div className="setting-description">{schema.description}</div>
-                    </label>
-                    <SelectBox
-                      id="core.uriHandlerRegistration"
-                      className="form-control"
-                      ariaLabel="Default registration"
-                      onDidChange={this.handleChange}
-                      value={lumine.config.get("core.uriHandlerRegistration")}
-                      items={schema.enum.map(({ description, value }) => ({
-                        value,
-                        label: description,
-                      }))}
-                    />
+                <div className="section-body">
+                  <div className="control-group">
+                    <div className="controls">
+                      <label className="control-label">
+                        <div className="setting-title">URI Handler Registration</div>
+                        <div className="setting-description">
+                          {this.renderRegistrationDescription()}
+                        </div>
+                      </label>
+                      <button
+                        className="btn btn-primary"
+                        disabled={!isSupported() || this.isDefaultProtocolClient}
+                        style={{ display: "block" }}
+                        onClick={this.handleBecomeProtocolClient}
+                      >
+                        Register as default lumine:// protocol handler
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                <div className="control-group">
-                  <div className="controls">
-                    <label className="controls-label">
-                      <div className="setting-title">Recent URIs</div>
-                    </label>
-                    <table className="uri-history">
-                      <tr>
-                        <th>URI</th>
-                        <th>Handled By</th>
-                      </tr>
-                      {this.uriHistory.map(this.renderHistoryRow.bind(this))}
-                    </table>
+                  <div className="control-group">
+                    <div className="controls">
+                      <label className="control-label">
+                        <div className="setting-title">Default Registration</div>
+                        <div className="setting-description">{schema.description}</div>
+                      </label>
+                      <SelectBox
+                        id="core.uriHandlerRegistration"
+                        className="form-control"
+                        ariaLabel="Default registration"
+                        onDidChange={this.handleChange}
+                        value={lumine.config.get("core.uriHandlerRegistration")}
+                        items={schema.enum.map(({ description, value }) => ({
+                          value,
+                          label: description,
+                        }))}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
+          </form>
+        </section>
+        <section className="chapter">
+          <h2 className="panel-title icon icon-history">
+            <span>Recent URIs</span>
+          </h2>
+          <div className="section">
+            <table className="uri-history">
+              <thead>
+                <tr>
+                  <th>URI</th>
+                  <th>Handled By</th>
+                </tr>
+              </thead>
+              <tbody>{this.uriHistory.map(this.renderHistoryRow.bind(this))}</tbody>
+            </table>
+            {!this.uriHistory.length ? <p className="text-subtle">No recent URIs.</p> : null}
           </div>
-        </form>
+        </section>
       </div>
     );
   }
@@ -185,14 +191,6 @@ module.exports = class UriHandlerPanel {
 
   async refreshProtocolClientState() {
     this.isDefaultProtocolClient = isSupported() && (await isDefaultProtocolClient());
-    await etch.update(this);
-  }
-
-  focus() {
-    this.element.focus();
-  }
-
-  show() {
-    this.element.style.display = "";
+    if (!this.destroyed) await etch.update(this);
   }
 };

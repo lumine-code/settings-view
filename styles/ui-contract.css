@@ -1,23 +1,21 @@
 /* Settings-view presentation built from the shared UI theme contract. */
 
+/* Resolve relative theme sizes once so a larger card does not scale its buttons twice. */
+@property --settings-input-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 14px;
+}
+
 .settings-view {
+  --settings-input-size: var(--ui-input-font-size);
+
   /* Menu ------------------------------ */
 
   .config-menu {
     position: relative;
-    min-width: calc(var(--ui-unit) * 15);
-    max-width: calc(var(--ui-unit) * 20);
     border-width: 0 1px 0 0;
-    border-image: linear-gradient(var(--level-2-color) 10px, var(--base-border-color) 200px) 0 1 0 0
-      stretch;
     background: var(--level-2-color);
-
-    .btn {
-      white-space: initial;
-      font-size: calc(var(--ui-unit) * 0.889); /* step -1 of modular scale 1.125 */
-      line-height: 1;
-      padding: calc(var(--ui-panel-padding) / 3) calc(var(--ui-panel-padding) / 2);
-    }
   }
   .nav {
     & > li > a {
@@ -35,11 +33,7 @@
   .section,
   .section:first-child,
   .section:last-child {
-    padding: calc(var(--ui-panel-padding) * 3);
-  }
-
-  .themes-panel .control-group {
-    margin-top: calc(var(--ui-panel-padding) * 2);
+    padding: calc(var(--ui-panel-padding) * 3) var(--panel-inset);
   }
 
   /* Titles ------------------------------ */
@@ -85,23 +79,12 @@
     margin: var(--ui-panel-padding) 0;
   }
 
-  .form-control {
-    font-size: calc(var(--ui-unit) * 1.25);
-    height: var(--ui-row-height);
+  /* Match the mini editor's one text row and its two borders. */
+  .btn:not(.btn-xs, .settings-scope-more),
+  .select-box.form-control {
+    font-size: var(--settings-input-size);
+    height: calc(var(--ui-row-height) + 2px);
     padding-top: 0;
     padding-bottom: 0;
-  }
-
-  .update-all-button {
-    font-size: 0.75em;
-  }
-
-  /* The Install and Update buttons are a `btn btn-primary`, and that is the
-     whole of their styling: `btn-primary` is the variant every theme paints
-     from `--accent-background-color`, so they carry the accent colour by asking for
-     the accent variant rather than by a rule here that no theme could see. */
-
-  .search-container .btn {
-    font-size: var(--ui-input-font-size);
   }
 }

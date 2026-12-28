@@ -1,12 +1,10 @@
 /** @jsx etch.dom */
-const { WinShell, CompositeDisposable } = require("lumine");
+const { WinShell } = require("lumine");
 const etch = require("@lumine-code/etch");
 
-module.exports = class SystemPanel {
+module.exports = class WindowsIntegration {
   constructor() {
     etch.initialize(this);
-    this.subscriptions = new CompositeDisposable();
-    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
 
     for (const [option, checkbox] of [
       [WinShell.fileHandler, this.refs.fileHandlerCheckbox],
@@ -21,7 +19,6 @@ module.exports = class SystemPanel {
 
   destroy() {
     this.destroyed = true;
-    this.subscriptions.dispose();
     return etch.destroy(this);
   }
 
@@ -29,11 +26,13 @@ module.exports = class SystemPanel {
 
   render() {
     return (
-      <div className="panels-item" tabIndex="0">
+      <div className="chapter">
+        <h1 className="panel-title icon icon-device-desktop">
+          <span>System Integration</span>
+        </h1>
         <form className="general-panel section">
           <div className="settings-panel">
             <div className="section-container">
-              <div className="block section-heading icon icon-device-desktop">System Settings</div>
               <div className="text icon icon-question">
                 These settings determine how Lumine integrates with your operating system.
               </div>
@@ -125,13 +124,5 @@ module.exports = class SystemPanel {
     } else {
       return option.deregister(function () {});
     }
-  }
-
-  focus() {
-    this.element.focus();
-  }
-
-  show() {
-    this.element.style.display = "";
   }
 };

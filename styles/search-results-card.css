@@ -63,6 +63,7 @@
 
     .search-result-link {
       display: block;
+      cursor: default;
       padding: calc(var(--ui-spacing) * 1.5);
       padding-bottom: calc(var(--ui-spacing) / 2);
       color: inherit;

@@ -2,12 +2,14 @@
 const etch = require("@lumine-code/etch");
 const { formatPackageName, Disposable, CompositeDisposable } = require("lumine");
 const { getSettingDescription } = require("../controls/rich-description");
+const { destination } = require("../navigation");
 const { getSettingTitle } = require("../controls/rich-title");
 
 module.exports = class SearchSettingView {
   constructor(setting, settingsView, query = "") {
     this.settingsView = settingsView;
     this.setting = setting;
+    this.destination = destination(setting.path);
     this.query = query;
     this.disposables = new CompositeDisposable();
 
@@ -21,7 +23,7 @@ module.exports = class SearchSettingView {
     const title = getSettingTitle(this.setting.path, settingName);
     const namespace = pathSegments[0];
     const namespaceLabel = this.getNamespaceLabel(namespace);
-    const icon = this.getIcon(namespace);
+    const icon = this.getIcon();
     const description = getSettingDescription(this.setting.path);
     // Recently-opened entries reuse this card but were never scored, so there is
     // no rank to report for them.
@@ -58,29 +60,12 @@ module.exports = class SearchSettingView {
   }
 
   getNamespaceLabel(namespace) {
-    switch (namespace) {
-      case "core":
-        return "Core";
-      case "editor":
-        return "Editor";
-      case "git":
-        return "Git";
-      default:
-        return formatPackageName(namespace);
-    }
+    const { panel } = this.destination;
+    return panel?.label ?? panel?.id ?? formatPackageName(namespace);
   }
 
   getDestinationURI() {
-    const path = this.setting.path;
-    if (path === "core.themes") return "lumine://config/themes";
-    if (path === "core.disabledPackages") return "lumine://config/packages";
-    if (path === "core.uriHandlerRegistration") return "lumine://config/uri-handling";
-
-    const namespace = path.split(".")[0];
-    if (namespace === "core") return "lumine://config/core";
-    if (namespace === "editor") return "lumine://config/editor";
-    if (namespace === "git") return "lumine://config/git";
-    return `lumine://config/packages/${namespace}`;
+    return this.destination.uri;
   }
 
   highlightText(text) {
@@ -103,17 +88,8 @@ module.exports = class SearchSettingView {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
-  getIcon(namespace) {
-    switch (namespace) {
-      case "core":
-        return "icon icon-settings search-result-icon";
-      case "editor":
-        return "icon icon-code search-result-icon";
-      case "git":
-        return "icon icon-git-branch search-result-icon";
-      default:
-        return "icon icon-package search-result-icon";
-    }
+  getIcon() {
+    return "icon icon-" + (this.destination.panel?.icon ?? "package") + " search-result-icon";
   }
 
   handleButtonEvents() {

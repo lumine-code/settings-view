@@ -3,6 +3,8 @@ const path = require("path");
 const etch = require("@lumine-code/etch");
 const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
+const trackChapters = require("./controls/chapter-navigation");
+const { panels, byId, routes, destination } = require("./navigation");
 let PackageDetailView;
 const notifyPackageError = require("./notify-error");
 const recentSettings = require("./settings/recent-settings");
@@ -44,10 +46,16 @@ module.exports = class SettingsView {
     if (modifiedOnly != null) scopeContext.setModifiedOnly(modifiedOnly);
     this.packageManager = packageManager;
     this.snippetsProvider = snippetsProvider;
-    this.deferredPanel = activePanel;
+    this.deferredPanel =
+      activePanel?.name === "URI Handling"
+        ? {
+            name: "System",
+            options: { ...activePanel.options, uri: "lumine://config/uri-handling" },
+          }
+        : activePanel;
     this.destroyed = false;
-    this.panelsByName = {};
-    this.panelCreateCallbacks = {};
+    this.panelsByName = Object.create(null);
+    this.panelCreateCallbacks = Object.create(null);
 
     etch.initialize(this);
     this.emitter = new Emitter();
@@ -100,6 +108,7 @@ module.exports = class SettingsView {
     // Etch handles repeated DOM cleanup, but our panels must be disposed once.
     if (this.destroyed) return etch.destroy(this);
     this.destroyed = true;
+    this.releaseNavigation();
     clearTimeout(this.revealSettingTimeout);
     this.disposables.dispose();
     for (let name in this.panelsByName) {
@@ -113,15 +122,67 @@ module.exports = class SettingsView {
   render() {
     return (
       <div className="settings-view pane-item" dataset={{ scrollbarKind: "panel" }} tabIndex="-1">
-        <div className="config-menu" ref="sidebar">
-          <ul className="panels-menu nav nav-pills nav-stacked" ref="panelMenu">
-            <div className="panel-menu-separator" ref="menuSeparator" />
-          </ul>
-          <div className="button-area">
-            <button className="btn btn-default icon icon-link-external" ref="openConfigDirectory">
-              Open Config Folder
-            </button>
+        <div className="settings-navigation" ref="navigation">
+          <div
+            className="config-shortcuts"
+            ref="shortcuts"
+            attributes={{ role: "group", "aria-label": "Settings shortcuts" }}
+          >
+            <button
+              type="button"
+              ref="searchShortcut"
+              className="icon icon-search"
+              attributes={{ "aria-label": "Search Settings" }}
+              onclick={() => {
+                this.showPanel("Search");
+                this.panelsByName.Search.element.scrollTop = 0;
+              }}
+            />
+            <button
+              type="button"
+              className="icon icon-file-code"
+              attributes={{ "aria-label": "Open Config File" }}
+              onclick={() => this.openConfigurationFile("application:open-your-config")}
+            />
+            <button
+              type="button"
+              className="icon icon-terminal"
+              attributes={{ "aria-label": "Open Init Script" }}
+              onclick={() => this.openConfigurationFile("application:open-your-init-script")}
+            />
+            <button
+              type="button"
+              className="icon icon-file-directory"
+              attributes={{ "aria-label": "Open Config Folder in New Window" }}
+              onclick={() =>
+                lumine.application.openWindow({ pathsToOpen: [lumine.getConfigDirPath()] })
+              }
+            />
           </div>
+          <div className="config-back-row hidden" ref="backRow">
+            <button
+              type="button"
+              className="icon icon-arrow-left config-back"
+              ref="back"
+              onclick={() => this.showPanel(this.detailOwner.backPanel)}
+            />
+          </div>
+          <div className="settings-heading-row" ref="heading">
+            <div className="settings-path">
+              <h1 className="settings-category" ref="panelTitle">
+                <span ref="titleText" />
+              </h1>
+              <span className="icon-chevron-right" attributes={{ "aria-hidden": "true" }} />
+              <span className="settings-chapter-name" ref="chapterName" />
+            </div>
+          </div>
+        </div>
+        <div className="config-menu" ref="sidebar">
+          <ul
+            className="panels-menu nav nav-pills nav-stacked"
+            attributes={{ "data-scroll-wheel": "" }}
+            ref="panelMenu"
+          />
           <div
             className="config-toc hidden"
             attributes={{ "data-scroll-wheel": "" }}
@@ -149,14 +210,19 @@ module.exports = class SettingsView {
     return new Disposable();
   }
 
+  openConfigurationFile(command) {
+    lumine.commands.dispatch(lumine.views.getView(lumine.workspace), command);
+  }
+
   initializePanels() {
-    if (this.destroyed || this.refs.panels.children.length > 1) {
-      return;
-    }
+    if (this.destroyed || this.panelsInitialized) return;
+    this.panelsInitialized = true;
 
     const clickHandler = (event) => {
-      const target = event.target.closest(".panels-menu li a, .panels-packages li a");
+      const target = event.target.closest(".panels-menu li a");
       if (target) {
+        event.preventDefault();
+        event.stopPropagation();
         this.showPanel(target.closest("li").name);
       }
     };
@@ -173,68 +239,27 @@ module.exports = class SettingsView {
       new Disposable(() => this.element.removeEventListener("focus", focusHandler)),
     );
 
-    const openConfigDirectoryClickHandler = () => {
-      lumine.application.openWindow({ pathsToOpen: [lumine.getConfigDirPath()] });
-    };
-    this.refs.openConfigDirectory.addEventListener("click", openConfigDirectoryClickHandler);
+    for (const panel of panels) {
+      if (panel.enabled && !panel.enabled()) continue;
+      if (panel.id === "Search") this.addPanel(panel.id, () => panel.create(this));
+      else this.addCorePanel(panel.id, panel.icon, () => panel.create(this));
+    }
+
+    this.refs.searchShortcut.hidden = !(
+      this.panelCreateCallbacks.Search || this.panelsByName.Search
+    );
     this.disposables.add(
-      new Disposable(() =>
-        this.refs.openConfigDirectory.removeEventListener("click", openConfigDirectoryClickHandler),
-      ),
+      lumine.tooltips.add(this.refs.back, {
+        title: () => this.refs.back.getAttribute("aria-label"),
+      }),
     );
-
-    // Load each panel only when a URI, a restored session or a click opens it.
-    if (lumine.config.get("settings-view.enableSettingsSearch")) {
-      this.addCorePanel(
-        "Search",
-        "search",
-        () => new (require("./panels/search-settings-panel"))(this),
+    for (const button of this.refs.shortcuts.querySelectorAll("button:not([hidden])")) {
+      this.disposables.add(
+        lumine.tooltips.add(button, {
+          title: button.getAttribute("aria-label"),
+        }),
       );
     }
-
-    this.addCorePanel("Core", "settings", () => new (require("./panels/general-panel"))());
-    this.addCorePanel("Editor", "code", () => new (require("./panels/editor-panel"))());
-    this.addCorePanel("Git", "git-branch", () => new (require("./panels/git-settings-panel"))());
-    if (lumine.config.getSchema("core.uriHandlerRegistration").type !== "any") {
-      // "feature flag" based on core support for URI handling
-      this.addCorePanel(
-        "URI Handling",
-        "link",
-        () => new (require("./panels/uri-handler-panel"))(),
-      );
-    }
-    if (process.platform === "win32" && require("lumine").WinShell != null) {
-      this.addCorePanel(
-        "System",
-        "device-desktop",
-        () => new (require("./panels/system-windows-panel"))(),
-      );
-    }
-    this.addCorePanel(
-      "Keybindings",
-      "keyboard",
-      () => new (require("./panels/keybindings-panel"))(),
-    );
-    this.addCorePanel(
-      "Packages",
-      "package",
-      () => new (require("./panels/installed-packages-panel"))(this, this.packageManager),
-    );
-    this.addCorePanel(
-      "Themes",
-      "paintcan",
-      () => new (require("./panels/themes-panel"))(this, this.packageManager),
-    );
-    this.addCorePanel(
-      "Update",
-      "cloud-download",
-      () => new (require("./panels/updates-panel"))(this, this.packageManager),
-    );
-    this.addCorePanel(
-      "Install",
-      "plus",
-      () => new (require("./panels/install-panel"))(this, this.packageManager),
-    );
 
     this.showDeferredPanel();
 
@@ -244,7 +269,6 @@ module.exports = class SettingsView {
     }
 
     if (this.element.ownerDocument.body.contains(this.element)) {
-      this.refs.sidebar.style.width = this.refs.sidebar.offsetWidth;
       // Panels are initialized on the next tick. Their first `focus()` call can
       // therefore happen before the view is attached, where the browser drops
       // it. Restore focus once attachment is certain so keyboard scrolling is
@@ -323,10 +347,11 @@ module.exports = class SettingsView {
 
     const a = document.createElement("a");
     a.classList.add("icon", `icon-${iconName}`);
-    a.textContent = name;
+    a.textContent = byId.get(name)?.label ?? name;
+    a.href = "lumine://config/" + name.toLowerCase();
     panelMenuItem.appendChild(a);
 
-    this.refs.menuSeparator.parentElement.insertBefore(panelMenuItem, this.refs.menuSeparator);
+    this.refs.panelMenu.appendChild(panelMenuItem);
     this.addPanel(name, panelCreateCallback);
   }
 
@@ -383,8 +408,11 @@ module.exports = class SettingsView {
   }
 
   makePanelMenuActive(name) {
+    if (name === "Search") this.refs.searchShortcut.setAttribute("aria-current", "page");
+    else this.refs.searchShortcut.removeAttribute("aria-current");
     const previouslyActivePanel = this.refs.sidebar.querySelector(".active");
     if (previouslyActivePanel) {
+      previouslyActivePanel.firstElementChild?.removeAttribute("aria-current");
       previouslyActivePanel.classList.remove("active");
     }
 
@@ -393,6 +421,7 @@ module.exports = class SettingsView {
     );
     if (newActivePanel) {
       newActivePanel.classList.add("active");
+      newActivePanel.firstElementChild?.setAttribute("aria-current", "page");
     }
   }
 
@@ -436,6 +465,10 @@ module.exports = class SettingsView {
   //   the panel. Options may include (but are not limited to):
   //   * `uri` the URI the panel was launched from
   showPanel(name, options) {
+    if (name === "URI Handling") {
+      name = "System";
+      options = { ...options, uri: "lumine://config/uri-handling" };
+    }
     if (this.activePanel) {
       const prev = this.panelsByName[this.activePanel.name];
       if (prev) {
@@ -445,9 +478,10 @@ module.exports = class SettingsView {
 
     const panel = this.getOrCreatePanel(name, options);
     if (panel) {
-      this.appendPanel(panel, options);
-      this.makePanelMenuActive(name);
+      this.appendPanel(panel, options, name);
+      if (!this.detailOwner) this.makePanelMenuActive(name);
       this.setActivePanel(name, options);
+      if (name === "System" && options?.uri?.includes("/uri-handling")) panel.revealURI?.();
       this.deferredPanel = null;
     } else {
       this.deferredPanel = { name, options };
@@ -457,7 +491,7 @@ module.exports = class SettingsView {
   showPanelForURI(uri) {
     const selector = scopeSelectorFromURI(uri);
     if (selector != null) scopeContext.set(selector);
-    const regex = /config\/([a-z]+)\/?([a-zA-Z0-9_-]+)?/i;
+    const regex = /config\/([a-z-]+)(?:\/([a-zA-Z0-9_-]+))?/i;
     const match = regex.exec(uri);
 
     if (match) {
@@ -470,12 +504,9 @@ module.exports = class SettingsView {
           pack: { name: path2 },
           back: lumine.packages.getLoadedPackage(path2) ? "Packages" : null,
         });
-      } else if (path1 === "updates") {
-        // Backward-compatible alias for the Update panel.
-        this.showPanel("Update", { uri });
       } else {
-        const panelName = path1[0].toUpperCase() + path1.slice(1);
-        this.showPanel(panelName, { uri });
+        const name = routes.get(path1.toLowerCase());
+        if (name) this.showPanel(name, { uri });
       }
     }
   }
@@ -488,35 +519,9 @@ module.exports = class SettingsView {
       );
 
     const namespace = path.split(".")[0];
-    let panelName;
-    let options = { uri: `lumine://config/${namespace}` };
-
-    if (path === "core.themes") {
-      panelName = "Themes";
-      options.uri = "lumine://config/themes";
-    } else if (path === "core.disabledPackages") {
-      panelName = "Packages";
-      options.uri = "lumine://config/packages";
-    } else if (path === "core.uriHandlerRegistration") {
-      panelName = "URI Handling";
-      options.uri = "lumine://config/uri-handling";
-    } else if (namespace === "core") {
-      panelName = "Core";
-      options.uri = "lumine://config/core";
-    } else if (namespace === "editor") {
-      panelName = "Editor";
-      options.uri = "lumine://config/editor";
-    } else if (namespace === "git") {
-      panelName = "Git";
-      options.uri = "lumine://config/git";
-    } else {
-      panelName = namespace;
-      options = {
-        uri: `lumine://config/packages/${namespace}`,
-        pack: { name: namespace },
-        back: "Search",
-      };
-    }
+    const { panel, uri } = destination(path);
+    const panelName = panel?.id ?? namespace;
+    const options = panel ? { uri } : { uri, pack: { name: namespace }, back: "Search" };
 
     this.showPanel(panelName, options);
     process.nextTick(() => this.revealSetting(path));
@@ -568,47 +573,118 @@ module.exports = class SettingsView {
     return true;
   }
 
-  // Renders a table of contents in the sidebar (used by the package detail view
-  // for its sections and the current README's headers). Entries are
-  // { label, level, onClick, icon? }.
-  showTableOfContents(entries) {
-    const container = this.refs.tableOfContents;
-    if (!container) return;
-    container.innerHTML = "";
-    if (!entries || !entries.length) {
-      container.classList.add("hidden");
-      return;
+  releaseNavigation() {
+    this.sectionTracker?.dispose();
+    this.sectionTracker = null;
+    if (this.headerActions) {
+      this.headerPlaceholder.replaceWith(this.headerActions);
+      this.headerActions = this.headerPlaceholder = null;
     }
+  }
 
-    const list = document.createElement("ul");
-    // Reuse the sidebar nav styling (like the panels menu).
+  showNavigation(name, port) {
+    const panel = byId.get(name);
+    if (!panel) return;
+    const { panelTitle, titleText, chapterName, heading } = this.refs;
+    panelTitle.className = "settings-category icon icon-" + panel.icon;
+    titleText.textContent =
+      port.querySelector(":scope > .panel-title")?.textContent ?? panel.label ?? name;
+    const actions = port.querySelector(
+      ".settings-chapters > .settings-heading-row > .settings-scope-tools, .keybindings-actions",
+    );
+    if (actions) {
+      this.headerActions = actions;
+      this.headerPlaceholder = port.ownerDocument.createComment("panel actions");
+      actions.replaceWith(this.headerPlaceholder);
+      heading.appendChild(actions);
+    }
+    const sections = Array.from(
+      port.querySelectorAll(".settings-chapter > .panel-title, .chapter > .panel-title"),
+      (title) => ({ label: title.textContent, element: title.parentElement, title }),
+    );
+    if (sections.length) this.sectionTracker = trackChapters(port, chapterName, sections);
+  }
+
+  showTableOfContents(entries, detail) {
+    if (this.destroyed || !detail || detail.element.parentElement !== this.refs.panels) return;
+    const container = this.refs.tableOfContents;
+    const { panelMenu, shortcuts } = this.refs;
+    if (
+      this.detailOwner === detail &&
+      this.detailName === detail.pack.name &&
+      this.detailEntries?.length === entries.length &&
+      entries.every((item, i) => item.element === this.detailEntries[i].element)
+    )
+      return;
+    this.detailOwner = detail;
+    this.detailName = detail.pack.name;
+    this.detailEntries = entries;
+    const doc = container.ownerDocument;
+    this.releaseNavigation();
+    const { back, backRow, panelTitle, chapterName } = this.refs;
+    backRow.classList.remove("hidden");
+    const destination = byId.get(detail.backPanel)?.label ?? detail.backPanel;
+    back.setAttribute("aria-label", "Back to " + destination);
+    panelTitle.className = "settings-category icon icon-package";
+    this.refs.titleText.textContent = detail.pack.name;
+    const title = doc.createElement("div");
+    title.className = "config-package-name";
+    title.textContent = detail.pack.name;
+    const list = doc.createElement("ul");
     list.className = "config-toc-list nav nav-pills nav-stacked";
-    for (const entry of entries) {
-      const item = document.createElement("li");
-      item.className = `config-toc-item config-toc-level-${entry.level}`;
-      const link = document.createElement("a");
-      if (entry.icon) link.classList.add("icon", entry.icon);
+    const overview = {
+      key: "overview",
+      label: "Overview",
+      icon: "icon-package",
+      element: detail.refs.overview,
+      title: detail.refs.title,
+    };
+    const sections = [overview, ...entries];
+    const links = new Map();
+    for (const entry of sections) {
+      const row = doc.createElement("li");
+      const link = doc.createElement("a");
+      link.className = "icon " + entry.icon;
       link.textContent = entry.label;
-      link.title = entry.label;
+      link.href = "#" + entry.key;
+      row.dataset.section = entry.key;
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        entry.onClick();
+        event.stopPropagation();
+        this.sectionTracker.jump(entry);
       });
-      item.appendChild(link);
-      list.appendChild(item);
+      row.appendChild(link);
+      list.appendChild(row);
+      links.set(entry, row);
     }
-    container.appendChild(list);
+    container.replaceChildren(title, list);
+    let active;
+    this.sectionTracker = trackChapters(detail.element, chapterName, sections, (entry) => {
+      const next = links.get(entry);
+      if (next === active) return;
+      active?.classList.remove("active");
+      active?.firstElementChild.removeAttribute("aria-current");
+      active = next;
+      active.classList.add("active");
+      active.firstElementChild.setAttribute("aria-current", "location");
+    });
+    panelMenu.classList.add("hidden");
+    shortcuts.classList.add("hidden");
     container.classList.remove("hidden");
   }
 
-  clearTableOfContents() {
-    const container = this.refs.tableOfContents;
-    if (!container) return;
-    container.innerHTML = "";
-    container.classList.add("hidden");
+  clearTableOfContents(owner) {
+    if (owner && this.detailOwner !== owner) return;
+    this.releaseNavigation();
+    this.detailOwner = this.detailEntries = null;
+    this.refs.backRow.classList.add("hidden");
+    this.refs.tableOfContents.replaceChildren();
+    this.refs.tableOfContents.classList.add("hidden");
+    this.refs.panelMenu.classList.remove("hidden");
+    this.refs.shortcuts.classList.remove("hidden");
   }
 
-  appendPanel(panel, options) {
+  appendPanel(panel, options, name) {
     // A new panel owns the sidebar TOC; the detail view republishes on show().
     this.clearTableOfContents();
     for (const child of this.refs.panels.children) {
@@ -619,6 +695,9 @@ module.exports = class SettingsView {
       // Cards and setting rows own their hover styles. Toggling hover on the
       // whole panel during a scroll would restyle every installed package.
       panel.element.dataset.scrollHoverScope = "local";
+      if (panel.element.classList.contains("panels-item")) {
+        panel.element.dataset.scrollbarZIndex = "101";
+      }
       // Connect a newly built subtree while it is hidden. Custom elements can
       // otherwise force layout as each one connects, all inside the sidebar's
       // click handler. `show()` restores the panel before the next paint.
@@ -629,6 +708,7 @@ module.exports = class SettingsView {
     if (panel.beforeShow) {
       panel.beforeShow(options);
     }
+    this.showNavigation(name, panel.element);
     panel.show();
     panel.focus();
   }

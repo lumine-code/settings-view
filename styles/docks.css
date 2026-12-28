@@ -3,13 +3,27 @@
 
 lumine-dock.left .settings-view,
 lumine-dock.right .settings-view {
+  display: flex;
   flex-direction: column;
+
+  .settings-navigation {
+    flex-wrap: wrap;
+    justify-content: center;
+    --panel-inset: var(--ui-spacing);
+    .settings-heading-row {
+      flex-basis: 100%;
+    }
+  }
+  .panels {
+    flex: 1;
+  }
 
   &.pane-item {
     background-color: var(--tool-panel-background-color);
   }
 
   .config-menu {
+    width: 100%;
     flex: none;
     display: flex;
     flex-wrap: wrap;
@@ -23,7 +37,7 @@ lumine-dock.right .settings-view {
     background-color: inherit;
     overflow-x: initial;
 
-    .nav {
+    :is(.nav, .config-toc):not(.hidden) {
       display: contents; /* hide from DOM */
 
       & > li > a {
@@ -36,24 +50,15 @@ lumine-dock.right .settings-view {
       }
     }
 
-    .button-area {
-      display: contents; /* hide from DOM */
-
-      .icon-link-external {
-        font-size: 0;
-        width: auto;
-        margin: 0 calc(var(--ui-spacing) / 2);
-        padding: calc(var(--ui-spacing) / 4) calc(var(--ui-spacing) / 2);
-        overflow: hidden;
-        &:before {
-          font-size: 16px;
-          margin: 0;
-        }
-      }
+    .config-package-name {
+      padding: 0 var(--ui-spacing);
+      margin: 0;
+      border: none;
     }
   }
 
   .panels .panels-item {
+    --panel-inset: calc(var(--ui-spacing) * 1.5);
     min-width: 100px;
   }
 
@@ -86,10 +91,6 @@ lumine-dock.right .settings-view {
     font-size: 1.1em;
     font-weight: 500;
     color: var(--text-color-highlight);
-  }
-
-  .form-control {
-    font-size: 1.1em;
   }
 
   .package-card {
@@ -137,15 +138,6 @@ lumine-dock.right .settings-view {
           }
         }
       }
-    }
-  }
-
-  .themes-panel {
-    .themes-picker-item {
-      margin-top: calc(var(--ui-spacing) * 1.5);
-    }
-    .theme-description {
-      margin: calc(var(--ui-spacing) / 2) 0;
     }
   }
 }
