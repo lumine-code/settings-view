@@ -6,6 +6,55 @@ const GeneralPanel = require("../../lib/panels/general-panel");
 const scopeContext = require("../../lib/settings/scope-context");
 const { forElement: selectBoxForElement } = require("../../lib/controls/select-box");
 
+it("inherits Core scrolling before an Editor override and after reset", async (t) => {
+  const EditorPanel = require("../../lib/panels/editor-panel");
+  scopeContext.set(null);
+  const core = new GeneralPanel();
+  const editor = new EditorPanel();
+  t.after(async () => {
+    await core.destroy();
+    await editor.destroy();
+  });
+  globalThis.attachToDOM(core.element);
+  globalThis.attachToDOM(editor.element);
+  for (const [panel, namespace] of [
+    [core, "core"],
+    [editor, "editor"],
+  ]) {
+    for (const name of [
+      "smoothScrolling",
+      "wheelScrollDuration",
+      "wheelScrollMultiplier",
+      "altWheelScrollMultiplier",
+      "commandScrollDuration",
+      "commandScrollDistance",
+    ]) {
+      const key = `${namespace}.${name}`;
+      assert.ok(panel.element.querySelector(`[id="${key}"]`), key);
+    }
+  }
+  const lists = core.element.querySelector('[id="core.smoothScrolling"]');
+  const text = editor.element.querySelector('[id="editor.smoothScrolling"]');
+  const override = (panel, key) =>
+    panel.element.querySelector(`.scope-override-toggle[data-setting-key="${key}"]`);
+  const editorOverride = override(editor, "editor.smoothScrolling");
+  override(core, "core.smoothScrolling").click();
+  lists.click();
+  assert.equal(lumine.config.get("core.smoothScrolling"), false);
+  assert.equal(text.checked, false);
+  assert.equal(editorOverride.checked, false);
+  editorOverride.click();
+  text.click();
+  assert.equal(lists.checked, false);
+  assert.equal(text.checked, true);
+  lumine.config.set("core.smoothScrolling", true);
+  lumine.config.set("core.smoothScrolling", false);
+  assert.equal(text.checked, true);
+  editorOverride.click();
+  assert.equal(text.checked, false);
+  assert.equal(editorOverride.checked, false);
+});
+
 describe("GeneralPanel", () => {
   let panel = null;
 

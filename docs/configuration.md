@@ -130,7 +130,9 @@ lumine.config.unset("editor.tabLength", {
 
 ## Scrolling
 
-Distance and animation duration are independent settings under Editor. Their inline descriptions document the supported ranges and defaults. Turning off smooth scrolling or setting a duration to zero applies movement without interpolation; system momentum keeps its supplied deceleration. Scroll-command settings affect scrolling commands rather than cursor movement or Page Up and Page Down.
+Set **Smooth Scrolling**, wheel duration, wheel distance, Alt acceleration and the distance and duration of scroll steps in **Core**. Lists and panels use these values directly. Text editors inherit each value until you override it in **Editor** or for a language. Clear the override to follow the inherited value again. The wheel multiplier defaults to 1. Set it to 0.5 in **Editor** to halve wheel travel in text editors only.
+
+Turning off smooth scrolling or setting a duration to zero makes the corresponding movement immediate. System momentum keeps its supplied deceleration. Scroll steps leave cursor movement and normal Page Up and Page Down unchanged.
 
 Navigation destinations use the shared `editor.scrollZone`, including language and temporary window overrides. Percentages refer to the space between vertical scroll margins: `0` is the top, `100` the bottom, and `50` the center. A one-number array such as `[50]` fixes the landing position. A pair defines both a zone that needs no scrolling and the landing positions after leaving it through the top and bottom.
 
