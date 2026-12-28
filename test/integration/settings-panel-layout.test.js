@@ -126,8 +126,14 @@ describe("SettingsPanel scope marker layout", () => {
     const rect = (selector) => wrapper.querySelector(selector).getBoundingClientRect();
     const error = wrapper.querySelector(".settings-scope-error");
     const more = wrapper.querySelector(".settings-scope-more");
-    for (const width of [420, 350]) {
+    for (const [width, spacing] of [
+      [420, 10],
+      [350, 10],
+      [350, 12],
+      [320, 10],
+    ]) {
       wrapper.style.width = `${width}px`;
+      wrapper.style.setProperty("--ui-spacing", `${spacing}px`);
       const start = rect(".section-body").top;
       assert.ok(more.getBoundingClientRect().width > 0);
       assert.equal(rect(".settings-scope-editor").width, 0);
@@ -140,7 +146,7 @@ describe("SettingsPanel scope marker layout", () => {
       const editor = rect(".settings-scope-editor");
       const filters = rect(".settings-modified-filters");
       assert.ok(editor.top >= heading.bottom);
-      assert.ok(editor.width > 32);
+      assert.ok(editor.width > 32, `scope field at ${width}px with ${spacing}px spacing`);
       assert.ok(local.right < editor.left && editor.right < filters.left);
       assert.ok(filters.right <= rect(".settings-heading-row").right + 1);
       for (const item of [local, filters]) {

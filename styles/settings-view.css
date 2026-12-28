@@ -1470,6 +1470,17 @@
     background: var(--overlay-background-color);
     box-shadow: var(--menu-box-shadow, 0 2px 8px rgb(0 0 0 / 16%));
   }
+
+  /* Inline headings already sit inside the panel inset. Leave room for
+     text beside the scope picker even with wider system fonts. */
+  .settings-view .settings-panel .settings-scope-control {
+    right: 0;
+    width: min(100%, 36em);
+
+    .btn {
+      padding-inline: calc(var(--ui-spacing) / 2);
+    }
+  }
 }
 
 @container scope-tools (width >= 28em) {
