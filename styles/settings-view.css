@@ -1250,7 +1250,7 @@
     }
   }
 
-  .settings-category > span,
+  .settings-category-label,
   .settings-chapter-name {
     white-space: nowrap;
     overflow: hidden;
@@ -1295,7 +1295,8 @@
     padding-inline: var(--ui-spacing);
   }
   .settings-navigation .settings-path:has(.settings-chapter-name:not(:empty)) {
-    .settings-category > span,
+    /* A bare span after :has() also invalidates editor syntax tokens in Blink. */
+    .settings-category-label,
     .icon-chevron-right {
       display: none;
     }

@@ -66,6 +66,25 @@ describe("Settings View panel layout and scrolling", () => {
     }
   });
 
+  it("hides only the category label and separator when a chapter fills a narrow header", () => {
+    const { navigation, titleText, chapterName } = view.refs;
+    const separator = chapterName.previousElementSibling;
+    const shown = (element) => getComputedStyle(element).display !== "none";
+    navigation.style.width = "480px";
+    chapterName.textContent = "";
+    assert.ok(shown(titleText));
+    assert.ok(!shown(separator));
+
+    chapterName.textContent = "Indentation";
+    assert.ok(!shown(titleText));
+    assert.ok(!shown(separator));
+    assert.ok(shown(chapterName));
+    navigation.style.width = "800px";
+    assert.ok(shown(titleText));
+    assert.ok(shown(separator));
+    assert.ok(shown(chapterName));
+  });
+
   it("shows each inline heading before adding it to the fixed header", async () => {
     view.showPanel("Editor");
     const port = view.panelsByName.Editor.element;

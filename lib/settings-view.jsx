@@ -170,7 +170,7 @@ module.exports = class SettingsView {
           <div className="settings-heading-row" ref="heading">
             <div className="settings-path">
               <h1 className="settings-category" ref="panelTitle">
-                <span ref="titleText" />
+                <span className="settings-category-label" ref="titleText" />
               </h1>
               <span className="icon-chevron-right" attributes={{ "aria-hidden": "true" }} />
               <span className="settings-chapter-name" ref="chapterName" />
