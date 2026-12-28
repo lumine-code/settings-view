@@ -1,56 +1,11 @@
-const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
-const { CompositeDisposable, TextEditor } = require("lumine");
 const etch = require("@lumine-code/etch");
+const InventoryPanel = require("./inventory-panel");
+const { packageOrigin } = require("../utils");
 
-const CollapsibleSectionPanel = require("../settings/collapsible-section-panel");
-const PackageCard = require("../packages/package-card");
-
-const List = require("../controls/list");
-const ListView = require("../controls/list-view");
-const {
-  ownerFromRepository,
-  packageComparatorAscending,
-  packageEntryKey,
-  packageOrigin,
-} = require("../utils");
-
-module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
-  static loadPackagesDelay() {
-    return 300;
-  }
-
+module.exports = class InstalledPackagesPanel extends InventoryPanel {
   constructor(settingsView, packageManager) {
-    super();
-    etch.initialize(this);
-    this.destroyed = false;
-    this.settingsView = settingsView;
-    this.packageManager = packageManager;
-    this.items = {
-      dev: new List(packageEntryKey),
-      core: new List(packageEntryKey),
-      installed: new List(packageEntryKey),
-    };
-    this.itemViews = {
-      dev: new ListView(this.items.dev, this.refs.devPackages, this.createPackageCard.bind(this)),
-      core: new ListView(
-        this.items.core,
-        this.refs.corePackages,
-        this.createPackageCard.bind(this),
-      ),
-      installed: new ListView(
-        this.items.installed,
-        this.refs.installedPackages,
-        this.createPackageCard.bind(this),
-      ),
-    };
-
-    this.subscriptions = new CompositeDisposable();
-    this.subscriptions.add(
-      this.refs.filterEditor.onDidStopChanging(() => {
-        this.matchPackages();
-      }),
-    );
+    super(settingsView, packageManager);
     const reloadSoon = () => {
       clearTimeout(this.loadPackagesTimeout);
       this.loadPackagesTimeout = setTimeout(() => {
@@ -59,9 +14,9 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
       }, InstalledPackagesPanel.loadPackagesDelay());
     };
     // Rebuild the list when a package is installed or updated.
-    this.subscriptions.add(this.packageManager.on("package-updated package-installed", reloadSoon));
+    this.disposables.add(this.packageManager.on("package-updated package-installed", reloadSoon));
     this.availableUpdates = this.packageManager.getAvailableUpdates();
-    this.subscriptions.add(
+    this.disposables.add(
       this.packageManager.onDidChangeAvailableUpdates((updates) => {
         this.availableUpdates = updates;
         this.displayPackageUpdates(updates);
@@ -75,164 +30,29 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
     // entry is a directory, and that directory is gone), and removing the copy
     // that loaded hands the name to another entry, which has to stop rendering
     // as shadowed. Neither can be done to a card in place.
-    this.subscriptions.add(
+    this.disposables.add(
       this.packageManager.on("package-uninstalled theme-uninstalled", ({ pack }) => {
         if (!pack || !this.packages) return;
         if (pack.isShadowed || this.countCopies(pack.name) > 1) reloadSoon();
       }),
     );
 
-    this.subscriptions.add(this.handleEvents());
-    this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
-
     this.loadPackages();
   }
-
-  focus() {
-    this.refs.filterEditor.element.focus({ preventScroll: true });
-  }
-
-  show() {
-    this.element.style.display = "";
-  }
-
-  destroy() {
-    if (this.destroyed) return this.destruction;
-    this.destroyed = true;
-    this.stopLoading();
-    clearTimeout(this.loadPackagesTimeout);
-    this.loadPackagesTimeout = null;
-    this.packageLoadRequestGeneration = (this.packageLoadRequestGeneration || 0) + 1;
-    this.subscriptions.dispose();
-    for (const list of Object.values(this.itemViews)) list.destroy();
-    return (this.destruction = etch.destroy(this));
-  }
-
-  update() {}
 
   render() {
     return (
       <div className="panels-item installed-packages-panel" tabIndex="-1">
-        <section className="section">
-          <div className="section-container">
-            <div className="section-heading icon icon-package">
-              Installed Packages
-              <span ref="totalPackages" className="section-heading-count badge badge-flexible">
-                …
-              </span>
-              <button
-                type="button"
-                className="icon-sync section-heading-refresh native-key-bindings"
-                aria-label="Refresh installed packages"
-                title="Refresh list"
-                onclick={() => this.loadPackages()}
-              />
-            </div>
-            <div className="editor-container">
-              <TextEditor ref="filterEditor" mini placeholderText="Filter packages by name" />
-            </div>
-
-            <section className="sub-section installed-packages">
-              <h3 ref="installedPackagesHeader" className="sub-section-heading icon icon-package">
-                Installed Packages
-                <span ref="installedCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div
-                ref="installedPackages"
-                className="container package-container"
-                attributes={{ "data-scrollbar": "none" }}
-              >
-                <div
-                  ref="installedLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading packages…
-                </div>
-              </div>
-            </section>
-
-            <section className="sub-section core-packages">
-              <h3 ref="corePackagesHeader" className="sub-section-heading icon icon-package">
-                Bundled Packages
-                <span ref="coreCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div
-                ref="corePackages"
-                className="container package-container"
-                attributes={{ "data-scrollbar": "none" }}
-              >
-                <div
-                  ref="coreLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading packages…
-                </div>
-              </div>
-            </section>
-
-            <section className="sub-section dev-packages">
-              <h3 ref="devPackagesHeader" className="sub-section-heading icon icon-package">
-                Development Packages
-                <span ref="devCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div
-                ref="devPackages"
-                className="container package-container"
-                attributes={{ "data-scrollbar": "none" }}
-              >
-                <div
-                  ref="devLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading packages…
-                </div>
-              </div>
-            </section>
-          </div>
-        </section>
+        <h1 className="panel-title icon icon-package">
+          <span>Packages</span>
+        </h1>
+        <section className="section">{this.renderInventory()}</section>
       </div>
     );
   }
 
-  // How many directories the list is showing for a package name.
   countCopies(name) {
-    return ["dev", "core", "installed"].reduce(
-      (total, type) =>
-        total + (this.packages[type] || []).filter((pack) => pack.name === name).length,
-      0,
-    );
-  }
-
-  filterPackages(packages) {
-    // A package is a theme (shown in the Themes panel, not here) when it
-    // declares a `theme` type or provides multiple themes via a `themes` array.
-    const isTheme = ({ theme, themes }) => theme || (Array.isArray(themes) && themes.length > 0);
-    packages.dev = packages.dev.filter((p) => !isTheme(p));
-    packages.user = packages.user.filter((p) => !isTheme(p));
-    packages.core = packages.core.filter((p) => !isTheme(p));
-    packages.git = (packages.git || []).filter((p) => !isTheme(p));
-    packages.installed = packages.user.concat(packages.git);
-
-    for (let packageType of ["dev", "core", "installed"]) {
-      for (let pack of packages[packageType]) {
-        pack.owner = ownerFromRepository(pack.repository);
-      }
-    }
-
-    return packages;
-  }
-
-  sortPackages(packages) {
-    packages.dev.sort(packageComparatorAscending);
-    packages.core.sort(packageComparatorAscending);
-    packages.installed.sort(packageComparatorAscending);
-    return packages;
+    return this.packages.filter((pack) => pack.name === name).length;
   }
 
   loadPackages() {
@@ -258,16 +78,8 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
       .getInstalled()
       .then((packages) => {
         if (!isCurrent()) return;
-        this.packages = this.sortPackages(this.filterPackages(packages));
-        this.stopLoading();
-
-        this.items.installed.setItems(this.packages.installed);
-        this.items.core.setItems(this.packages.core);
-        this.items.dev.setItems(this.packages.dev);
-
+        this.publish(packages);
         this.displayPackageUpdates(this.availableUpdates);
-
-        this.matchPackages();
       })
       .catch((error) => {
         if (isCurrent()) this.stopLoading();
@@ -282,112 +94,13 @@ module.exports = class InstalledPackagesPanel extends CollapsibleSectionPanel {
       const originKey = packageOrigin(update);
       if (originKey && !updatesByOrigin.has(originKey)) updatesByOrigin.set(originKey, update);
     }
-    for (const packageType of ["dev", "core", "installed"]) {
-      for (const packageCard of this.itemViews[packageType].getViews()) {
-        // A shadowed copy does not own its name, so an update found for that
-        // name belongs to the copy that loads, not to this one.
-        if (packageCard.pack.isShadowed) continue;
-        const update = updatesByOrigin.size && updatesByOrigin.get(packageOrigin(packageCard.pack));
-        if (update) packageCard.displayAvailableUpdate(update);
-        else packageCard.clearAvailableUpdate();
-      }
+    for (const packageCard of this.itemViews.getViews()) {
+      // A shadowed copy does not own its name, so an update found for that
+      // name belongs to the copy that loads, not to this one.
+      if (packageCard.pack.isShadowed) continue;
+      const update = updatesByOrigin.size && updatesByOrigin.get(packageOrigin(packageCard.pack));
+      if (update) packageCard.displayAvailableUpdate(update);
+      else packageCard.clearAvailableUpdate();
     }
-  }
-
-  createPackageCard(pack) {
-    return new PackageCard({ ...pack }, this.settingsView, this.packageManager, {
-      back: "Packages",
-    });
-  }
-
-  filterPackageListByText(text) {
-    if (!this.packages) {
-      return;
-    }
-
-    for (let packageType of ["dev", "core", "installed"]) {
-      this.itemViews[packageType].setFilter((pack) => {
-        if (text === "") {
-          return true;
-        } else {
-          const owner = pack.owner != null ? pack.owner : ownerFromRepository(pack.repository);
-          const filterText = `${pack.name} ${owner}`;
-          return lumine.tools.fuzzyMatcher.score(filterText, text) > 0;
-        }
-      });
-    }
-
-    this.updateSectionCounts();
-  }
-
-  updateUnfilteredSectionCounts() {
-    this.updateSectionCount(
-      this.refs.installedPackagesHeader,
-      this.refs.installedCount,
-      this.packages.installed.length,
-    );
-    this.updateSectionCount(
-      this.refs.corePackagesHeader,
-      this.refs.coreCount,
-      this.packages.core.length,
-    );
-    this.updateSectionCount(
-      this.refs.devPackagesHeader,
-      this.refs.devCount,
-      this.packages.dev.length,
-    );
-    const totalPackages =
-      this.packages.installed.length + this.packages.core.length + this.packages.dev.length;
-    this.refs.totalPackages.textContent = totalPackages.toString();
-  }
-
-  updateFilteredSectionCounts() {
-    const installed = this.notHiddenCardsLength(this.refs.installedPackages);
-    this.updateSectionCount(
-      this.refs.installedPackagesHeader,
-      this.refs.installedCount,
-      installed,
-      this.packages.installed.length,
-    );
-
-    const core = this.notHiddenCardsLength(this.refs.corePackages);
-    this.updateSectionCount(
-      this.refs.corePackagesHeader,
-      this.refs.coreCount,
-      core,
-      this.packages.core.length,
-    );
-
-    const dev = this.notHiddenCardsLength(this.refs.devPackages);
-    this.updateSectionCount(
-      this.refs.devPackagesHeader,
-      this.refs.devCount,
-      dev,
-      this.packages.dev.length,
-    );
-
-    const shownPackages = dev + core + installed;
-    const totalPackages =
-      this.packages.installed.length + this.packages.core.length + this.packages.dev.length;
-    this.refs.totalPackages.textContent = `${shownPackages}/${totalPackages}`;
-  }
-
-  resetSectionHasItems() {
-    this.resetCollapsibleSections([
-      this.refs.installedPackagesHeader,
-      this.refs.corePackagesHeader,
-      this.refs.devPackagesHeader,
-    ]);
-  }
-
-  matchPackages() {
-    const query = readInput(this.refs.filterEditor);
-    if (query === null) {
-      for (const card of this.element.querySelectorAll(".package-card"))
-        card.classList.add("hidden");
-      if (this.refs.totalPackages) this.refs.totalPackages.textContent = "Unavailable";
-      return;
-    }
-    this.filterPackageListByText(query);
   }
 };

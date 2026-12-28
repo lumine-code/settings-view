@@ -38,6 +38,7 @@ function updatePolicyForVersionSelector(selector) {
 module.exports = class PackageCard {
   constructor(pack, settingsView, packageManager, options = {}) {
     this.pack = pack;
+    this.sourceLabel = options.sourceLabel;
     this.settingsView = settingsView;
     this.packageManager = packageManager;
     this.disposables = new CompositeDisposable();
@@ -218,6 +219,7 @@ module.exports = class PackageCard {
                 {licenseLabel}
               </span>
             ) : null}
+            {this.sourceLabel ? <span className="inventory-source">{this.sourceLabel}</span> : null}
             <span ref="badges" className="package-badges"></span>
           </h4>
           <span ref="packageDescription" className="package-description">

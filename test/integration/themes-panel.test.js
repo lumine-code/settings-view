@@ -48,6 +48,24 @@ describe("ThemesPanel", function () {
     await Promise.resolve(lumine.themes.deactivateThemes());
   }); // Ensure works on promise and non-promise versions
 
+  it("groups all six selectors in Appearance above the installed themes", () => {
+    const chapters = panel.element.querySelectorAll(".chapter");
+    assert.deepEqual(
+      Array.from(chapters, (chapter) => chapter.querySelector(".panel-title").textContent),
+      ["Themes", "Installed Themes"],
+    );
+    assert.equal(chapters[0].querySelectorAll(".themes-picker-item").length, 6);
+    for (const mode of ["light", "dark"]) {
+      const pair = chapters[0].querySelector(`[data-setting-key="theme.${mode}"]`);
+      assert.deepEqual(
+        Array.from(pair.querySelectorAll(".setting-title"), (title) =>
+          title.textContent.toLowerCase(),
+        ),
+        [`${mode} ui theme`, `${mode} syntax theme`],
+      );
+    }
+  });
+
   it("selects the configured mode and theme pairs", function () {
     assert.equal(panel.refs.modeMenu.value, "dark");
     assert.equal(panel.refs.darkUiMenu.value, "one-night-ui");
@@ -56,6 +74,14 @@ describe("ThemesPanel", function () {
     assert.equal(panel.refs.lightSyntaxMenu.value, "one-day-syntax");
     assert.equal(panel.refs.darkActiveBadge.style.display, "");
     assert.equal(panel.refs.lightActiveBadge.style.display, "none");
+  });
+
+  it("keeps the accent selector in sync with the Appearance setting", () => {
+    lumine.config.set("theme.accentSource", "theme");
+    panel.refs.accentMenu.setValue("system", { emit: true });
+    assert.equal(lumine.config.get("theme.accentSource"), "system");
+    lumine.config.set("theme.accentSource", "theme");
+    assert.equal(panel.refs.accentMenu.value, "theme");
   });
 
   describe("when a UI theme is selected for the active pair", () =>
@@ -138,29 +164,19 @@ describe("ThemesPanel", function () {
       await conditionPromise(
         () =>
           packageManager.getInstalled.mock.callCount() === 1 &&
-          panel.refs.installedCount.textContent.indexOf("…") < 0,
+          panel.refs.totalPackages.textContent.indexOf("…") < 0,
       );
     });
 
-    it("shows the themes", function () {
-      assert.equal(panel.refs.installedCount.textContent.trim(), "1");
-      assert.equal(
-        panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
+    it("shows one alphabetical list with each theme source", () => {
+      assert.equal(panel.refs.totalPackages.textContent, "3");
+      assert.deepEqual(
+        Array.from(panel.refs.cards.querySelectorAll(".inventory-source"), (el) => el.textContent),
+        ["Bundled", "Development", "Installed"],
       );
-
-      assert.equal(panel.refs.coreCount.textContent.trim(), "1");
-      assert.equal(
-        panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(panel.refs.devCount.textContent.trim(), "1");
-      assert.equal(panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length, 1);
     });
-
     it("shows repository themes as installed themes", function () {
-      const packages = panel.filterThemes({
+      const packages = panel.inventory({
         user: [{ name: "manual-theme", theme: "syntax" }],
         git: [{ name: "repository-theme", theme: "ui", apmInstallSource: { type: "git" } }],
         core: [],
@@ -168,13 +184,13 @@ describe("ThemesPanel", function () {
       });
 
       assert.deepEqual(
-        packages.installed.map(({ name }) => name),
+        packages.map(({ name }) => name),
         ["manual-theme", "repository-theme"],
       );
     });
 
     it("treats packages with a `themes` array as themes", function () {
-      const packages = panel.filterThemes({
+      const packages = panel.inventory({
         user: [],
         git: [],
         core: [
@@ -192,7 +208,7 @@ describe("ThemesPanel", function () {
       });
 
       assert.deepEqual(
-        packages.core.map(({ name }) => name),
+        packages.map(({ name }) => name),
         ["multi-theme"],
       );
     });
@@ -200,20 +216,11 @@ describe("ThemesPanel", function () {
     it("filters themes by name", async () => {
       panel.refs.filterEditor.setText("user-");
       await wait(panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-      assert.equal(panel.refs.installedCount.textContent.trim(), "1/1");
-      assert.equal(
-        panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.equal(
-        panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
-        0,
-      );
-
-      assert.equal(panel.refs.devCount.textContent.trim(), "0/1");
-      assert.equal(panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length, 0);
+      assert.equal(panel.refs.totalPackages.textContent, "1/3");
+      assert.equal(panel.refs.cards.querySelectorAll(".package-card:not(.hidden)").length, 1);
+      panel.selectSource("bundled");
+      assert.equal(panel.refs.totalPackages.textContent, "0/3");
+      assert.equal(panel.refs.empty.hidden, false);
     });
 
     it("retains each directory and the active filter when refreshing theme cards", async () => {
@@ -225,14 +232,14 @@ describe("ThemesPanel", function () {
         { name: "moon", theme: "syntax" },
       );
       await panel.loadPackages();
-      const cards = panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)");
+      const cards = panel.refs.cards.querySelectorAll(".package-card:not(.hidden)");
       assert.deepEqual(
         Array.from(cards, (card) => card.querySelector(".package-name").textContent),
         ["sunset", "sunset"],
       );
       assert.ok(!cards[0].classList.contains("is-shadowed"));
       assert.ok(cards[1].classList.contains("is-shadowed"));
-      assert.equal(panel.refs.installedCount.textContent, "2/4");
+      assert.equal(panel.refs.totalPackages.textContent, "2/6");
     });
 
     it("adds newly installed themes to the list", async (t) => {
@@ -242,95 +249,23 @@ describe("ThemesPanel", function () {
         return Promise.resolve(theme);
       });
 
-      assert.equal(panel.refs.installedCount.textContent.trim(), "1");
-      assert.equal(
-        panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
+      assert.equal(panel.refs.totalPackages.textContent, "3");
       packageManager.install({ name: "another-user-theme", theme: "ui" });
 
-      await conditionPromise(() => panel.refs.installedCount.textContent.trim() === "2");
-      assert.equal(
-        panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        2,
-      );
+      await conditionPromise(() => panel.refs.totalPackages.textContent === "4");
+      assert.equal(panel.refs.cards.querySelectorAll(".package-card:not(.hidden)").length, 4);
     });
 
-    it("collapses/expands a sub-section if its header is clicked", function () {
-      assert.equal(panel.element.querySelectorAll(".sub-section-heading.has-items").length, 3);
-      panel.element
-        .querySelector(".sub-section.installed-packages .sub-section-heading.has-items")
-        .click();
-      assert.ok(
-        panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-
-      assert.ok(
-        !panel.element.querySelector(".sub-section.core-packages").classList.contains("collapsed"),
-      );
-      assert.ok(
-        !panel.element.querySelector(".sub-section.dev-packages").classList.contains("collapsed"),
-      );
-
-      panel.element
-        .querySelector(".sub-section.installed-packages .sub-section-heading.has-items")
-        .click();
-      assert.ok(
-        !panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-    });
-
-    it("can collapse and expand any of the sub-sections", function () {
-      let heading;
-      assert.equal(panel.element.querySelectorAll(".sub-section-heading.has-items").length, 3);
-
-      for (heading of Array.from(
-        panel.element.querySelectorAll(".sub-section-heading.has-items"),
-      )) {
-        heading.click();
+    it("filters the single list by source without changing theme mode", () => {
+      const mode = lumine.config.get("theme.mode");
+      for (const button of panel.refs.sources.children) {
+        button.click();
+        assert.equal(
+          panel.refs.cards.querySelectorAll(".package-card:not(.hidden)").length,
+          button.dataset.source === "all" ? 3 : 1,
+        );
       }
-      assert.ok(
-        panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        panel.element.querySelector(".sub-section.core-packages").classList.contains("collapsed"),
-      );
-      assert.ok(
-        panel.element.querySelector(".sub-section.dev-packages").classList.contains("collapsed"),
-      );
-
-      for (heading of Array.from(
-        panel.element.querySelectorAll(".sub-section-heading.has-items"),
-      )) {
-        heading.click();
-      }
-      assert.ok(
-        !panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !panel.element.querySelector(".sub-section.core-packages").classList.contains("collapsed"),
-      );
-      assert.ok(
-        !panel.element.querySelector(".sub-section.dev-packages").classList.contains("collapsed"),
-      );
-    });
-
-    it("can collapse sub-sections when filtering", async () => {
-      panel.refs.filterEditor.setText("user-");
-      await wait(panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      const hasItems = panel.element.querySelectorAll(".sub-section-heading.has-items");
-      assert.equal(hasItems.length, 1);
-      assert.match(hasItems[0].textContent, /^Installed Themes/);
+      assert.equal(lumine.config.get("theme.mode"), mode);
     });
   });
 
@@ -351,50 +286,18 @@ describe("ThemesPanel", function () {
       await conditionPromise(
         () =>
           packageManager.getInstalled.mock.callCount() === 1 &&
-          panel.refs.installedCount.textContent.indexOf("…") < 0,
+          panel.refs.totalPackages.textContent.indexOf("…") < 0,
       );
     });
 
-    it("has a count of zero in all headings", function () {
-      for (let heading of Array.from(panel.element.querySelector(".section-heading-count"))) {
-        assert.match(heading.textContent, /^0+$/);
-      }
-      assert.equal(panel.element.querySelectorAll(".sub-section .icon-paintcan").length, 3);
-      assert.equal(
-        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
-        0,
-      );
-    });
-
-    it("can collapse and expand any of the sub-sections", function () {
-      for (let heading of Array.from(panel.element.querySelectorAll(".sub-section-heading"))) {
-        heading.click();
-      }
-      assert.ok(
-        !panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !panel.element.querySelector(".sub-section.core-packages").classList.contains("collapsed"),
-      );
-      assert.ok(
-        !panel.element.querySelector(".sub-section.dev-packages").classList.contains("collapsed"),
-      );
-    });
-
-    it("does not allow collapsing on any section when filtering", async () => {
+    it("shows a single empty state without empty chapters", () => {
+      assert.equal(panel.refs.totalPackages.textContent, "0");
+      assert.equal(panel.refs.empty.hidden, false);
+      assert.equal(panel.element.querySelectorAll(".sub-section").length, 0);
       panel.refs.filterEditor.setText("user-");
-      await wait(panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      for (let heading of Array.from(panel.element.querySelector(".section-heading-count"))) {
-        assert.match(heading.textContent, /^(0\/0)+$/);
-      }
-      assert.equal(panel.element.querySelectorAll(".sub-section .icon-paintcan").length, 3);
-      assert.equal(
-        panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
-        0,
-      );
+      panel.matchPackages();
+      assert.equal(panel.refs.totalPackages.textContent, "0/0");
+      assert.equal(panel.refs.empty.hidden, false);
     });
   });
 });

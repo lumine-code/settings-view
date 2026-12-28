@@ -11,6 +11,12 @@ const SettingsView = require("../../lib/settings-view");
 
 describe("InstalledPackagesPanel", function () {
   let fixture;
+  const visible = () =>
+    Array.from(
+      fixture.panel.refs.cards.querySelectorAll(".package-card:not(.hidden) .package-name"),
+      (e) => e.textContent,
+    );
+
   beforeEach(() => {
     fixture = {};
   });
@@ -37,27 +43,12 @@ describe("InstalledPackagesPanel", function () {
       await conditionPromise(() => {
         return (
           fixture.packageManager.getInstalled.mock.callCount() === 1 &&
-          fixture.panel.refs.installedCount.textContent.indexOf("…") < 0
+          fixture.panel.refs.totalPackages.textContent.indexOf("…") < 0
         );
       });
 
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "1/1");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(fixture.panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.equal(
-        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
-        0,
-      );
-
-      assert.equal(fixture.panel.refs.devCount.textContent.trim(), "0/1");
-      assert.equal(
-        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        0,
-      );
+      assert.equal(fixture.panel.refs.totalPackages.textContent, "1/3");
+      assert.deepEqual(visible(), ["user-package"]);
     }));
 
   describe("when the packages have finished loading", function () {
@@ -77,56 +68,31 @@ describe("InstalledPackagesPanel", function () {
       await conditionPromise(() => {
         return (
           fixture.packageManager.getInstalled.mock.callCount() === 1 &&
-          fixture.panel.refs.installedCount.textContent.indexOf("…") < 0
+          fixture.panel.refs.totalPackages.textContent.indexOf("…") < 0
         );
       });
     });
 
-    it("shows packages", function () {
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "1");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(fixture.panel.refs.coreCount.textContent.trim(), "1");
-      assert.equal(
-        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(fixture.panel.refs.devCount.textContent.trim(), "1");
-      assert.equal(
-        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
+    it("orders all sources together and identifies their origin", () => {
+      assert.deepEqual(visible(), ["core-package", "dev-package", "user-package"]);
+      assert.equal(fixture.panel.refs.totalPackages.textContent, "3");
+      assert.deepEqual(
+        Array.from(
+          fixture.panel.refs.cards.querySelectorAll(".inventory-source"),
+          (e) => e.textContent,
+        ),
+        ["Bundled", "Development", "Installed"],
       );
     });
 
-    it("focuses the filter without hiding the package sections or scrolling", function (t) {
-      const sections = [
-        fixture.panel.refs.installedPackagesHeader.parentElement,
-        fixture.panel.refs.corePackagesHeader.parentElement,
-        fixture.panel.refs.devPackagesHeader.parentElement,
-      ];
-      const focus = t.mock.method(fixture.panel.refs.filterEditor.element, "focus", (options) => {
-        assert.deepEqual(options, { preventScroll: true });
-        assert.equal(
-          sections.every((section) => section.style.display === ""),
-          true,
-        );
-      });
-
+    it("focuses the filter without scrolling", (t) => {
+      const focus = t.mock.method(fixture.panel.refs.filterEditor.element, "focus", () => {});
       fixture.panel.focus();
-
-      assert.ok(focus.mock.callCount() > 0);
-      assert.equal(
-        sections.every((section) => section.style.display === ""),
-        true,
-      );
+      globalThis.assertCalledWith(focus, { preventScroll: true });
     });
 
     it("does not rebuild unchanged cards when an empty update check repeats", (t) => {
-      const card = fixture.panel.itemViews.installed.getViews()[0];
+      const card = fixture.panel.itemViews.getViews()[0];
       const update = t.mock.method(card, "updateInterfaceState");
       fixture.panel.displayPackageUpdates([]);
       assert.equal(update.mock.callCount(), 0);
@@ -149,17 +115,17 @@ describe("InstalledPackagesPanel", function () {
       };
       const mockResult = Promise.resolve(packages);
       fixture.packageManager.getInstalled.mock.mockImplementation(() => mockResult);
-      const setItems = t.mock.method(fixture.panel.items.installed, "setItems");
+      const setItems = t.mock.method(fixture.panel.items, "setItems");
 
       await fixture.panel.loadPackages();
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "21");
+      assert.equal(fixture.panel.refs.totalPackages.textContent.trim(), "21");
 
       assert.equal(setItems.mock.callCount(), 1);
       assert.equal(setItems.mock.calls.at(-1).arguments[0].length, 21);
     });
 
     it("shows repository installs as installed packages", function () {
-      const packages = fixture.panel.filterPackages({
+      const packages = fixture.panel.inventory({
         user: [{ name: "manual-package" }],
         git: [{ name: "repository-package", apmInstallSource: { type: "git" } }],
         core: [],
@@ -167,40 +133,36 @@ describe("InstalledPackagesPanel", function () {
       });
 
       assert.deepEqual(
-        packages.installed.map(({ name }) => name),
+        packages.map(({ name }) => name),
         ["manual-package", "repository-package"],
       );
     });
 
-    it("filters packages by name", function () {
-      fixture.panel.refs.filterEditor.setText("user-");
-      tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "1/1");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
-      assert.equal(fixture.panel.refs.coreCount.textContent.trim(), "0/1");
-      assert.equal(
-        fixture.panel.refs.corePackages.querySelectorAll(".package-card:not(.hidden)").length,
-        0,
-      );
-
-      assert.equal(fixture.panel.refs.devCount.textContent.trim(), "0/1");
-      assert.equal(
-        fixture.panel.refs.devPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        0,
-      );
+    it("intersects text and source filters and keeps the selected source on refresh", async () => {
+      const panel = fixture.panel;
+      for (const [tier, name] of [
+        ["dev", "dev-package"],
+        ["bundled", "core-package"],
+        ["installed", "user-package"],
+      ]) {
+        const button = panel.refs.sources.querySelector('[data-source="' + tier + '"]');
+        button.click();
+        assert.equal(button.getAttribute("aria-pressed"), "true");
+        assert.deepEqual(visible(), [name]);
+      }
+      panel.refs.filterEditor.setText("dev-");
+      tick(panel.refs.filterEditor.getBuffer().getStoppedChangingDelay());
+      assert.deepEqual(visible(), []);
+      assert.equal(panel.refs.empty.hidden, false);
+      await panel.loadPackages();
+      assert.equal(panel.source, "installed");
+      panel.refs.sources.querySelector('[data-source="all"]').click();
+      assert.deepEqual(visible(), ["dev-package"]);
+      assert.equal(panel.refs.empty.hidden, true);
     });
 
-    it("adds newly installed packages to the list", async function () {
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "1");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
+    it("adds newly installed packages to the list", async () => {
+      assert.equal(visible().length, 3);
       fixture.installed.user.push({ name: "another-user-package" });
       fixture.packageManager.emitter.emit("package-installed", {
         pack: { name: "another-user-package" },
@@ -208,11 +170,8 @@ describe("InstalledPackagesPanel", function () {
 
       tick(InstalledPackagesPanel.loadPackagesDelay());
       await timeoutPromise(1);
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "2");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        2,
-      );
+      assert.equal(fixture.panel.refs.totalPackages.textContent, "4");
+      assert.equal(visible().length, 4);
     });
 
     it("orders inserted and refreshed cards like a fresh opening, keeping unchanged cards", async function (t) {
@@ -224,20 +183,22 @@ describe("InstalledPackagesPanel", function () {
       });
       const names = () =>
         Array.from(
-          fixture.panel.refs.installedPackages.querySelectorAll(".package-name"),
+          fixture.panel.refs.cards.querySelectorAll(".package-name"),
           (element) => element.textContent,
         );
+      fixture.installed.core = [];
+      fixture.installed.dev = [];
       let disabled = "alpha";
       t.mock.method(lumine.packages, "isPackageDisabled", (name) => name === disabled);
       fixture.installed.user = [pack("charlie"), pack("alpha"), pack("bravo")];
       await fixture.panel.loadPackages();
-      assert.deepEqual(names(), ["bravo", "charlie", "alpha"]);
+      assert.deepEqual(names(), ["alpha", "bravo", "charlie"]);
       const findCard = (name) =>
-        fixture.panel.itemViews.installed.getViews().find((card) => card.pack.name === name);
+        fixture.panel.itemViews.getViews().find((card) => card.pack.name === name);
       const bravo = findCard("bravo");
       fixture.installed.user.push(pack("delta"));
       await fixture.panel.loadPackages();
-      assert.deepEqual(names(), ["bravo", "charlie", "delta", "alpha"]);
+      assert.deepEqual(names(), ["alpha", "bravo", "charlie", "delta"]);
       disabled = "charlie";
       fixture.installed.user = [
         pack("delta", "New description"),
@@ -246,13 +207,13 @@ describe("InstalledPackagesPanel", function () {
         pack("charlie"),
       ];
       await fixture.panel.loadPackages();
-      assert.deepEqual(names(), ["alpha", "bravo", "delta", "charlie"]);
+      assert.deepEqual(names(), ["alpha", "bravo", "charlie", "delta"]);
       assert.equal(findCard("bravo"), bravo);
       assert.equal(findCard("delta").refs.packageDescription.textContent, "New description");
     });
 
     it("observes additions to and removals from the shared update state", function (t) {
-      const card = fixture.panel.itemViews.installed
+      const card = fixture.panel.itemViews
         .getViews()
         .find((view) => view.pack.name === "user-package");
       card.pack.repository = "owner/user-package";
@@ -288,12 +249,7 @@ describe("InstalledPackagesPanel", function () {
     });
 
     it("keeps uninstalled packages visible without rebuilding the list", async function (t) {
-      assert.equal(fixture.panel.refs.installedCount.textContent.trim(), "1");
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-
+      assert.ok(visible().includes("user-package"));
       t.mock.method(fixture.panel, "loadPackages");
       fixture.installed.user = [];
       fixture.packageManager.emitter.emit("package-uninstalled", {
@@ -305,255 +261,38 @@ describe("InstalledPackagesPanel", function () {
       // The list is not rebuilt; the card stays in place (the card itself
       // switches to the not-installed state).
       assert.equal(fixture.panel.loadPackages.mock.callCount(), 0);
-      assert.equal(
-        fixture.panel.refs.installedPackages.querySelectorAll(".package-card:not(.hidden)").length,
-        1,
-      );
-    });
-  });
-
-  describe("expanding and collapsing sub-sections", function () {
-    beforeEach(async function (t) {
-      const settingsView = (fixture.settingsView = new SettingsView());
-      fixture.packageManager = new PackageManager();
-      fixture.installed = JSON.parse(
-        fs.readFileSync(path.join(__dirname, "../../spec/fixtures", "installed.json")),
-      );
-      const getOutdatedResult3 = new Promise(function () {});
-      t.mock.method(fixture.packageManager, "getOutdated", () => getOutdatedResult3);
-      t.mock.method(fixture.packageManager, "loadCompatiblePackageVersion", function () {});
-      const getInstalledResult3 = Promise.resolve(fixture.installed);
-      t.mock.method(fixture.packageManager, "getInstalled", () => getInstalledResult3);
-      fixture.panel = new InstalledPackagesPanel(settingsView, fixture.packageManager);
-
-      await conditionPromise(() => {
-        return (
-          fixture.packageManager.getInstalled.mock.callCount() === 1 &&
-          fixture.panel.refs.installedCount.textContent.indexOf("…") < 0
-        );
-      });
+      assert.ok(visible().includes("user-package"));
     });
 
-    it("collapses and expands a sub-section if its header is clicked", function () {
-      fixture.panel.element
-        .querySelector(".sub-section.installed-packages .sub-section-heading")
-        .click();
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("collapsed"),
-      );
-
-      fixture.panel.element
-        .querySelector(".sub-section.installed-packages .sub-section-heading")
-        .click();
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
+    it("keeps the active copy first when the same name occurs in different sources", async () => {
+      fixture.installed.dev = [{ name: "same", path: "dev" }];
+      fixture.installed.core = [{ name: "same", path: "bundle", isShadowed: true }];
+      fixture.installed.user = [];
+      await fixture.panel.loadPackages();
+      assert.deepEqual(visible(), ["same", "same"]);
+      const [winner, copy] = fixture.panel.itemViews.getViews();
+      assert.equal(winner.sourceLabel, "Development");
+      assert.equal(copy.isShadowed, true);
+      fixture.panel.selectSource("bundled");
+      assert.equal(visible().length, 1);
+      assert.equal(copy.element.classList.contains("hidden"), false);
     });
-
-    it("can collapse and expand any of the sub-sections", function () {
-      let element;
-      assert.equal(
-        fixture.panel.element.querySelectorAll(".sub-section-heading.has-items").length,
-        3,
-      );
-
-      for (element of Array.from(
-        fixture.panel.element.querySelectorAll(".sub-section-heading.has-items"),
-      )) {
-        element.click();
+    it("keeps every source reachable with no packages or matches", async () => {
+      fixture.installed.dev = [];
+      fixture.installed.core = [];
+      fixture.installed.user = [];
+      await fixture.panel.loadPackages();
+      const p = fixture.panel;
+      assert.equal(p.refs.totalPackages.textContent, "0");
+      for (const button of p.refs.sources.children) {
+        button.click();
+        assert.equal(p.refs.empty.hidden, false);
+        assert.equal(visible().length, 0);
       }
-
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("collapsed"),
-      );
-
-      for (element of Array.from(
-        fixture.panel.element.querySelectorAll(".sub-section-heading.has-items"),
-      )) {
-        element.click();
-      }
-
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("collapsed"),
-      );
-    });
-
-    it("can collapse sub-sections when filtering", function () {
-      fixture.panel.refs.filterEditor.setText("user-");
-      tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      const hasItems = fixture.panel.element.querySelectorAll(".sub-section-heading.has-items");
-      assert.equal(hasItems.length, 1);
-      assert.match(hasItems[0].textContent, /Installed Packages/);
-    });
-
-    it("marks the sub-sections a filter empties, and unmarks them again", function () {
-      fixture.panel.refs.filterEditor.setText("user-");
-      tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("empty"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("empty"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("empty"),
-      );
-
-      fixture.panel.refs.filterEditor.setText("");
-      tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("empty"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("empty"),
-      );
-    });
-  });
-
-  describe("when there are no packages", function () {
-    beforeEach(async function (t) {
-      const settingsView = (fixture.settingsView = new SettingsView());
-      fixture.packageManager = new PackageManager();
-      fixture.installed = {
-        dev: [],
-        user: [],
-        core: [],
-      };
-      const getOutdatedResult4 = new Promise(function () {});
-      t.mock.method(fixture.packageManager, "getOutdated", () => getOutdatedResult4);
-      t.mock.method(fixture.packageManager, "loadCompatiblePackageVersion", function () {});
-      const getInstalledResult4 = Promise.resolve(fixture.installed);
-      t.mock.method(fixture.packageManager, "getInstalled", () => getInstalledResult4);
-      fixture.panel = new InstalledPackagesPanel(settingsView, fixture.packageManager);
-
-      await conditionPromise(() => {
-        return (
-          fixture.packageManager.getInstalled.mock.callCount() === 1 &&
-          fixture.panel.refs.installedCount.textContent.indexOf("…") < 0
-        );
-      });
-    });
-
-    it("has a count of zero in all headings", function () {
-      assert.match(
-        fixture.panel.element.querySelector(".section-heading-count").textContent,
-        /^0+$/,
-      );
-      assert.equal(fixture.panel.element.querySelectorAll(".sub-section .icon-package").length, 3);
-      assert.equal(
-        fixture.panel.element.querySelectorAll(".sub-section .icon-package.has-items").length,
-        0,
-      );
-    });
-
-    it("marks every sub-section empty", function () {
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("empty"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("empty"),
-      );
-      assert.ok(
-        fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("empty"),
-      );
-    });
-
-    it("can not collapse and expand any of the sub-sections", function () {
-      let element;
-      for (element of Array.from(
-        fixture.panel.element.querySelectorAll(".sub-section .icon-package"),
-      )) {
-        element.click();
-      }
-
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.installed-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.core-packages")
-          .classList.contains("collapsed"),
-      );
-      assert.ok(
-        !fixture.panel.element
-          .querySelector(".sub-section.dev-packages")
-          .classList.contains("collapsed"),
-      );
-    });
-
-    it("does not allow collapsing on any section when filtering", function () {
-      fixture.panel.refs.filterEditor.setText("user-");
-      tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
-
-      assert.match(
-        fixture.panel.element.querySelector(".section-heading-count").textContent,
-        /^(0\/0)+$/,
-      );
-      assert.equal(fixture.panel.element.querySelectorAll(".sub-section .icon-package").length, 3);
-      assert.equal(
-        fixture.panel.element.querySelectorAll(".sub-section .icon-paintcan.has-items").length,
-        0,
-      );
+      p.refs.filterEditor.setText("user-");
+      p.matchPackages();
+      assert.equal(p.refs.totalPackages.textContent, "0/0");
+      assert.equal(p.element.querySelectorAll(".sub-section").length, 0);
     });
   });
 });

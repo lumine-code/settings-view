@@ -1,57 +1,14 @@
-const readInput = require("../settings/read-input");
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
-const { formatPackageName, CompositeDisposable, TextEditor } = require("lumine");
-
-const CollapsibleSectionPanel = require("../settings/collapsible-section-panel");
-const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
-const PackageCard = require("../packages/package-card");
+const { formatPackageName } = require("lumine");
+const InventoryPanel = require("./inventory-panel");
 const notifyPackageError = require("../notify-error");
 const { SelectBox } = require("../controls/select-box");
+const { packagePanelKey } = require("../utils");
 
-const List = require("../controls/list");
-const ListView = require("../controls/list-view");
-const {
-  ownerFromRepository,
-  packageComparatorAscending,
-  packageEntryKey,
-  packagePanelKey,
-} = require("../utils");
-
-module.exports = class ThemesPanel extends CollapsibleSectionPanel {
-  static loadPackagesDelay() {
-    return 300;
-  }
-
+module.exports = class ThemesPanel extends InventoryPanel {
   constructor(settingsView, packageManager) {
-    super();
-    this.destroyed = false;
-
-    this.settingsView = settingsView;
-    this.packageManager = packageManager;
-    etch.initialize(this);
-    this.items = {
-      dev: new List(packageEntryKey),
-      core: new List(packageEntryKey),
-      installed: new List(packageEntryKey),
-    };
-    this.itemViews = {
-      dev: new ListView(this.items.dev, this.refs.devPackages, this.createPackageCard.bind(this)),
-      core: new ListView(
-        this.items.core,
-        this.refs.corePackages,
-        this.createPackageCard.bind(this),
-      ),
-      installed: new ListView(
-        this.items.installed,
-        this.refs.installedPackages,
-        this.createPackageCard.bind(this),
-      ),
-    };
-
-    this.disposables = new CompositeDisposable();
-    this.disposables.add(this.handleEvents());
-    this.disposables.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
+    super(settingsView, packageManager, true);
     this.loadPackages();
 
     this.disposables.add(
@@ -78,316 +35,135 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
     }
     this.updateActiveThemes();
     this.disposables.add(
+      lumine.config.onDidChange("theme.accentSource", () => this.updateThemeSelections()),
       lumine.config.onDidChange("theme.mode", () => this.updateThemeSelections()),
       lumine.config.onDidChange("theme.light", () => this.updateThemeSelections()),
       lumine.config.onDidChange("theme.dark", () => this.updateThemeSelections()),
     );
-
-    this.disposables.add(
-      this.refs.filterEditor.onDidStopChanging(() => {
-        this.matchPackages();
-      }),
-    );
-  }
-
-  update() {}
-
-  focus() {
-    focusWithHiddenContent(this.refs.filterEditor.element, [
-      this.refs.installedPackages.closest(".sub-section"),
-      this.refs.corePackages.closest(".sub-section"),
-      this.refs.devPackages.closest(".sub-section"),
-    ]);
-  }
-
-  show() {
-    this.element.style.display = "";
   }
 
   destroy() {
-    if (this.destroyed) return this.destruction;
-    this.destroyed = true;
-    this.stopLoading();
-    this.packageLoadGeneration = (this.packageLoadGeneration || 0) + 1;
-    clearTimeout(this.loadPackagesTimeout);
     clearTimeout(this.themeConfigTimeout);
-    this.disposables.dispose();
-    for (const list of Object.values(this.itemViews)) list.destroy();
-    return (this.destruction = etch.destroy(this));
+    return super.destroy();
   }
 
   render() {
     return (
-      <div className="panels-item" tabIndex="-1">
-        <div className="section packages themes-panel">
-          <div className="section-container">
-            <div className="section-heading icon icon-paintcan">Choose a Theme</div>
-
+      <div className="panels-item themes-panel" tabIndex="-1">
+        <section className="chapter">
+          <h1 className="panel-title icon icon-paintcan">
+            <span>Themes</span>
+          </h1>
+          <div className="section">
             <div className="text native-key-bindings" tabIndex="-1">
               <span className="icon icon-question">You can also style Lumine by editing </span>
               <a className="link" onclick={this.didClickOpenUserStyleSheet}>
                 your stylesheet
               </a>
+              .
             </div>
-
             <div className="themes-picker">
-              <div className="themes-picker-item theme-mode-item control-group">
-                <div className="controls">
-                  <label className="control-label">
-                    <div className="setting-title themes-label text">Theme Mode</div>
-                    <div className="setting-description text theme-description">
-                      Follow the system light/dark preference or force one
-                    </div>
-                  </label>
-                  <div className="select-container">
-                    <SelectBox
-                      ref="modeMenu"
-                      className="form-control"
-                      ariaLabel="Theme mode"
-                      onDidChange={this.didChangeModeMenu.bind(this)}
-                      items={[
-                        { value: "system", label: "Follow System" },
-                        { value: "light", label: "Light" },
-                        { value: "dark", label: "Dark" },
-                      ]}
-                    />
-                  </div>
+              <div
+                className="themes-picker-item control-group"
+                dataset={{ settingKey: "theme.mode" }}
+              >
+                <div className="setting-title">
+                  Theme Mode
+                  <span ref="lightActiveBadge" className="badge badge-flexible theme-active-badge">
+                    Light active
+                  </span>
+                  <span ref="darkActiveBadge" className="badge badge-flexible theme-active-badge">
+                    Dark active
+                  </span>
                 </div>
+                <SelectBox
+                  ref="modeMenu"
+                  className="form-control"
+                  ariaLabel="Theme mode"
+                  onDidChange={this.didChangeModeMenu.bind(this)}
+                  items={[
+                    { value: "system", label: "Follow System" },
+                    { value: "light", label: "Light" },
+                    { value: "dark", label: "Dark" },
+                  ]}
+                />
               </div>
-
-              <div className="themes-picker-item theme-pair control-group">
-                <div className="controls">
-                  <label className="control-label">
-                    <div className="setting-title themes-label text">
-                      Light Themes
-                      <span
-                        ref="lightActiveBadge"
-                        className="badge badge-flexible theme-active-badge"
-                      >
-                        active
-                      </span>
-                    </div>
-                    <div className="setting-description text theme-description">
-                      UI and syntax themes used when the light mode is in effect
-                    </div>
-                  </label>
-                  <div className="theme-pair-select">
-                    <div className="setting-description text theme-description">UI Theme</div>
-                    <div className="select-container">
-                      <SelectBox
-                        ref="lightUiMenu"
-                        className="form-control"
-                        ariaLabel="Light UI theme"
-                        onDidChange={this.didChangeThemeMenu.bind(this)}
-                        items={[]}
-                      />
-                      <button
-                        ref="lightUiThemeSettings"
-                        type="button"
-                        className="btn icon icon-gear active-theme-settings light-ui-theme-settings native-key-bindings"
-                        aria-label="Light UI theme settings"
-                        onclick={this.didClickThemeSettings.bind(this, "lightUiMenu")}
-                      />
-                    </div>
-                  </div>
-                  <div className="theme-pair-select">
-                    <div className="setting-description text theme-description">Syntax Theme</div>
-                    <div className="select-container">
-                      <SelectBox
-                        ref="lightSyntaxMenu"
-                        className="form-control"
-                        ariaLabel="Light syntax theme"
-                        onDidChange={this.didChangeThemeMenu.bind(this)}
-                        items={[]}
-                      />
-                      <button
-                        ref="lightSyntaxThemeSettings"
-                        type="button"
-                        className="btn icon icon-gear active-theme-settings light-syntax-theme-settings native-key-bindings"
-                        aria-label="Light syntax theme settings"
-                        onclick={this.didClickThemeSettings.bind(this, "lightSyntaxMenu")}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="themes-picker-item theme-pair control-group">
-                <div className="controls">
-                  <label className="control-label">
-                    <div className="setting-title themes-label text">
-                      Dark Themes
-                      <span
-                        ref="darkActiveBadge"
-                        className="badge badge-flexible theme-active-badge"
-                      >
-                        active
-                      </span>
-                    </div>
-                    <div className="setting-description text theme-description">
-                      UI and syntax themes used when the dark mode is in effect
-                    </div>
-                  </label>
-                  <div className="theme-pair-select">
-                    <div className="setting-description text theme-description">UI Theme</div>
-                    <div className="select-container">
-                      <SelectBox
-                        ref="darkUiMenu"
-                        className="form-control"
-                        ariaLabel="Dark UI theme"
-                        onDidChange={this.didChangeThemeMenu.bind(this)}
-                        items={[]}
-                      />
-                      <button
-                        ref="darkUiThemeSettings"
-                        type="button"
-                        className="btn icon icon-gear active-theme-settings dark-ui-theme-settings native-key-bindings"
-                        aria-label="Dark UI theme settings"
-                        onclick={this.didClickThemeSettings.bind(this, "darkUiMenu")}
-                      />
-                    </div>
-                  </div>
-                  <div className="theme-pair-select">
-                    <div className="setting-description text theme-description">Syntax Theme</div>
-                    <div className="select-container">
-                      <SelectBox
-                        ref="darkSyntaxMenu"
-                        className="form-control"
-                        ariaLabel="Dark syntax theme"
-                        onDidChange={this.didChangeThemeMenu.bind(this)}
-                        items={[]}
-                      />
-                      <button
-                        ref="darkSyntaxThemeSettings"
-                        type="button"
-                        className="btn icon icon-gear active-theme-settings dark-syntax-theme-settings native-key-bindings"
-                        aria-label="Dark syntax theme settings"
-                        onclick={this.didClickThemeSettings.bind(this, "darkSyntaxMenu")}
-                      />
-                    </div>
-                  </div>
-                </div>
+              <div
+                className="themes-picker-item control-group"
+                dataset={{ settingKey: "theme.accentSource" }}
+              >
+                <div className="setting-title">Accent Source</div>
+                <SelectBox
+                  ref="accentMenu"
+                  className="form-control"
+                  ariaLabel="Accent source"
+                  onDidChange={({ value }) => lumine.config.set("theme.accentSource", value)}
+                  items={[
+                    { value: "theme", label: "Active Theme" },
+                    { value: "system", label: "System" },
+                  ]}
+                />
               </div>
             </div>
+            {this.renderPair("light", "Light")}
+            {this.renderPair("dark", "Dark")}
           </div>
-        </div>
-
-        <section className="section">
-          <div className="section-container">
-            <div className="section-heading icon icon-paintcan">
-              Installed Themes
-              <span ref="totalPackages" className="section-heading-count badge badge-flexible">
-                …
-              </span>
-              <button
-                type="button"
-                className="icon-sync section-heading-refresh native-key-bindings"
-                aria-label="Refresh installed themes"
-                title="Refresh list"
-                onclick={() => this.loadPackages()}
-              />
-            </div>
-            <div className="editor-container">
-              <TextEditor ref="filterEditor" mini placeholderText="Filter themes by name" />
-            </div>
-
-            <section className="sub-section installed-packages">
-              <h3 ref="installedThemesHeader" className="sub-section-heading icon icon-paintcan">
-                Installed Themes
-                <span ref="installedCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div ref="installedPackages" className="container package-container">
-                <div
-                  ref="installedLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading themes…
-                </div>
-              </div>
-            </section>
-
-            <section className="sub-section core-packages">
-              <h3 ref="coreThemesHeader" className="sub-section-heading icon icon-paintcan">
-                Bundled Themes
-                <span ref="coreCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div ref="corePackages" className="container package-container">
-                <div
-                  ref="coreLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading themes…
-                </div>
-              </div>
-            </section>
-
-            <section className="sub-section dev-packages">
-              <h3 ref="developmentThemesHeader" className="sub-section-heading icon icon-paintcan">
-                Development Themes
-                <span ref="devCount" className="section-heading-count badge badge-flexible">
-                  …
-                </span>
-              </h3>
-              <div ref="devPackages" className="container package-container">
-                <div
-                  ref="devLoadingArea"
-                  className="alert alert-info loading-area icon icon-hourglass"
-                >
-                  Loading themes…
-                </div>
-              </div>
-            </section>
-          </div>
+        </section>
+        <section className="chapter">
+          <h2 className="panel-title icon icon-paintcan">
+            <span>Installed Themes</span>
+          </h2>
+          <div className="section">{this.renderInventory()}</div>
         </section>
       </div>
     );
   }
 
-  filterThemes(packages) {
-    // A package is a theme when it declares a `theme` type or provides
-    // multiple themes through a `themes` array.
-    const isTheme = ({ theme, themes }) => theme || (Array.isArray(themes) && themes.length > 0);
-    packages.dev = packages.dev.filter(isTheme);
-    packages.user = packages.user.filter(isTheme);
-    packages.core = packages.core.filter(isTheme);
-    packages.git = (packages.git || []).filter(isTheme);
-    packages.installed = packages.user.concat(packages.git);
-
-    for (let packageType of ["dev", "core", "installed"]) {
-      for (let pack of packages[packageType]) {
-        pack.owner = ownerFromRepository(pack.repository);
-      }
-    }
-    return packages;
-  }
-
-  sortThemes(packages) {
-    packages.dev.sort(packageComparatorAscending);
-    packages.core.sort(packageComparatorAscending);
-    packages.installed.sort(packageComparatorAscending);
-    return packages;
+  renderPair(mode, label) {
+    return (
+      <div className="themes-picker" dataset={{ settingKey: "theme." + mode }}>
+        {["UI", "Syntax"].map((type) => {
+          const ref = mode + (type === "UI" ? "Ui" : type);
+          const menu = ref + "Menu";
+          const icon = mode + "-" + type.toLowerCase() + "-theme-settings";
+          return (
+            <div className="themes-picker-item">
+              <div className="setting-title">{label + " " + type + " Theme"}</div>
+              <div className="select-container">
+                <SelectBox
+                  ref={menu}
+                  className="form-control"
+                  ariaLabel={label + " " + type + " theme"}
+                  onDidChange={this.didChangeThemeMenu.bind(this)}
+                  items={[]}
+                />
+                <button
+                  ref={ref + "ThemeSettings"}
+                  type="button"
+                  className={
+                    "btn btn-default icon icon-gear active-theme-settings native-key-bindings " +
+                    icon
+                  }
+                  aria-label={label + " " + type + " theme settings"}
+                  onclick={this.didClickThemeSettings.bind(this, menu)}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
   }
 
   loadPackages() {
     if (this.destroyed) return;
     this.startLoading();
     const generation = (this.packageLoadGeneration = (this.packageLoadGeneration || 0) + 1);
-    this.packageViews = [];
     return this.packageManager
       .getInstalled()
       .then((packages) => {
         if (this.destroyed || generation !== this.packageLoadGeneration) return;
-        this.packages = this.sortThemes(this.filterThemes(packages));
-        this.stopLoading();
-        this.items.dev.setItems(this.packages.dev);
-        this.items.core.setItems(this.packages.core);
-        this.items.installed.setItems(this.packages.installed);
-
-        this.matchPackages();
+        this.publish(packages);
       })
       .catch((error) => {
         if (this.destroyed || generation !== this.packageLoadGeneration) return;
@@ -428,6 +204,7 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
 
   // Reflect the mode and theme pair settings in the pickers.
   updateThemeSelections() {
+    this.refs.accentMenu.value = lumine.config.get("theme.accentSource");
     this.refs.modeMenu.value = lumine.config.get("theme.mode");
 
     const lightPair = lumine.config.get("theme.light") || [];
@@ -495,99 +272,6 @@ module.exports = class ThemesPanel extends CollapsibleSectionPanel {
   createThemeMenuItem(themeName) {
     const title = formatPackageName(themeName.replace(/-(ui|syntax)/g, "").replace(/-theme$/g, ""));
     return { value: themeName, label: title };
-  }
-
-  createPackageCard(pack) {
-    return new PackageCard({ ...pack }, this.settingsView, this.packageManager, { back: "Themes" });
-  }
-
-  filterPackageListByText(text) {
-    if (!this.packages) {
-      return;
-    }
-
-    for (let packageType of ["dev", "core", "installed"]) {
-      this.itemViews[packageType].setFilter((pack) => {
-        if (text === "") {
-          return true;
-        } else {
-          const owner = pack.owner != null ? pack.owner : ownerFromRepository(pack.repository);
-          const filterText = `${pack.name} ${owner}`;
-          return lumine.tools.fuzzyMatcher.score(filterText, text) > 0;
-        }
-      });
-    }
-
-    this.updateSectionCounts();
-  }
-
-  updateUnfilteredSectionCounts() {
-    this.updateSectionCount(
-      this.refs.installedThemesHeader,
-      this.refs.installedCount,
-      this.packages.installed.length,
-    );
-    this.updateSectionCount(
-      this.refs.coreThemesHeader,
-      this.refs.coreCount,
-      this.packages.core.length,
-    );
-    this.updateSectionCount(
-      this.refs.developmentThemesHeader,
-      this.refs.devCount,
-      this.packages.dev.length,
-    );
-    this.refs.totalPackages.textContent = `${this.packages.installed.length + this.packages.core.length + this.packages.dev.length}`;
-  }
-
-  updateFilteredSectionCounts() {
-    const installed = this.notHiddenCardsLength(this.refs.installedPackages);
-    this.updateSectionCount(
-      this.refs.installedThemesHeader,
-      this.refs.installedCount,
-      installed,
-      this.packages.installed.length,
-    );
-
-    const dev = this.notHiddenCardsLength(this.refs.devPackages);
-    this.updateSectionCount(
-      this.refs.developmentThemesHeader,
-      this.refs.devCount,
-      dev,
-      this.packages.dev.length,
-    );
-
-    const core = this.notHiddenCardsLength(this.refs.corePackages);
-    this.updateSectionCount(
-      this.refs.coreThemesHeader,
-      this.refs.coreCount,
-      core,
-      this.packages.core.length,
-    );
-
-    const shownThemes = dev + core + installed;
-    const totalThemes =
-      this.packages.installed.length + this.packages.core.length + this.packages.dev.length;
-    this.refs.totalPackages.textContent = `${shownThemes}/${totalThemes}`;
-  }
-
-  resetSectionHasItems() {
-    this.resetCollapsibleSections([
-      this.refs.installedThemesHeader,
-      this.refs.coreThemesHeader,
-      this.refs.developmentThemesHeader,
-    ]);
-  }
-
-  matchPackages() {
-    const query = readInput(this.refs.filterEditor);
-    if (query === null) {
-      for (const card of this.element.querySelectorAll(".package-card"))
-        card.classList.add("hidden");
-      if (this.refs.totalPackages) this.refs.totalPackages.textContent = "Unavailable";
-      return;
-    }
-    this.filterPackageListByText(query);
   }
 
   didClickOpenUserStyleSheet(e) {

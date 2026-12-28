@@ -22,9 +22,6 @@ describe("Settings package list card ownership", () => {
   });
   afterEach(async () => {
     for (const panel of panels) {
-      for (const list of Object.values(panel.itemViews)) {
-        for (const card of list.getViews()) if (!card.destroyed) await card.destroy();
-      }
       await panel.destroy();
     }
     await settings.destroy();
@@ -58,10 +55,10 @@ describe("Settings package list card ownership", () => {
       globalThis.attachToDOM(panel.element);
       await Promise.resolve();
       await Promise.resolve();
-      panel.items.dev.setItems([
+      panel.items.setItems([
         { name: "owned-card", version: "1.0.0", repository: "audit/owned-card" },
       ]);
-      const card = panel.itemViews.dev.getViews()[0];
+      const card = panel.itemViews.getViews()[0];
       assert.notEqual(card, undefined);
       const update = t.mock.method(card, "updateDisabledState");
       await panel.destroy();
@@ -74,8 +71,8 @@ describe("Settings package list card ownership", () => {
         version: "1.0.0",
         repository: "audit/another-owned-card",
       };
-      panel.items.dev.setItems([newItem]);
-      assert.equal(panel.itemViews.dev.getViews().length, 0);
+      panel.items.setItems([newItem]);
+      assert.equal(panel.itemViews.getViews().length, 0);
       assert.equal(create.mock.callCount(), 0);
     });
   }
@@ -91,7 +88,8 @@ describe("Settings package list card ownership", () => {
     await conditionPromise(() => report.mock.callCount() === 1 && panel.packages != null);
     assert.deepEqual(globalThis.callArgs(report), [[error.message, error.stack]]);
     assert.deepEqual(panel.availableUpdates, []);
-    assert.deepEqual(panel.packages.installed, []);
+    assert.deepEqual(panel.packages, []);
+    assert.equal(panel.refs.empty.hidden, false);
   });
   it("ignores a copied pending theme configuration update after the actual panel closes", async (t) => {
     const Panel = require(require("node:path").join(root, "panels/themes-panel"));
