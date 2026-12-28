@@ -4,9 +4,13 @@ Settings View edits saved configuration shared between windows and temporary ove
 
 ## The Settings view
 
-Core covers application-wide behavior, while Editor covers text editing, fonts, wrapping, scrolling, and indentation. Other panels manage Git, keybindings, packages, themes, updates, and installs; platform-specific panels appear when relevant. Every setting is documented inline, including its type, default and effect.
+Use the magnifying glass above the sidebar categories to search settings. The other shortcuts open the config file, the init script and the config folder. The folder opens in a new window.
 
-Configuration pages have a checkbox immediately to the left of the scope field. Leave it unchecked to save changes globally in your config file and share them with every window. Check it to edit temporary overrides only in the current window. Its tooltip explains the two modes. The scope field chooses the selector independently of this edit target.
+The header shows the category. Once a chapter heading scrolls out of view, its name appears beside the category. The controls stay in place as you scroll or filter the list.
+
+General, Editor and Git group related settings into chapters. Appearance contains the light and dark theme pairs and installed themes. System shows the integration and URI options available on your platform.
+
+Select **Local** beside the scope field to edit temporary overrides for this window. Turn it off to edit global settings shared by all windows. The scope selector is independent of this choice.
 
 Hover over a setting title to see its full configuration key, or click the title to copy it. Click the checkbox itself to change a boolean value. For grouped settings, use the arrow to expand or collapse the group.
 
@@ -18,9 +22,9 @@ In window mode, a circle with a slash replaces the override checkbox for setting
 
 ### Finding modified settings
 
-Choose **All** or **Modified** beside the scope field. The selection applies across Core, Editor, Git, package settings and Search. **Modified** shows only settings with an explicit override. Changing the scope or switching to the current window updates the list. Select **All** to see inherited settings again.
+Choose **All** or **Modified** beside the scope field. The selection applies across General, Editor, Git, package settings and Search. **Modified** shows only settings with an explicit override. Changing the scope or switching to the current window updates the list. Select **All** to see inherited settings again.
 
-In Search, typing `@modified` selects **Modified** everywhere. Removing the token switches all panels back to **All**. Combine it with a category or search text, such as `editor: @modified` or `@modified font`. Values inherited from another scope and project settings alone do not count as modifications.
+In Search, typing `@modified` selects **Modified** everywhere. Removing the token switches all panels back to **All**. Combine it with a category or search text, such as `editor: @modified` or `@modified font`. Both `general:` and `core:` select General. Values inherited from another scope and project settings alone do not count as modifications.
 
 ## The config file
 
@@ -40,7 +44,7 @@ Settings are stored in `config.json` inside the active configuration directory, 
 }
 ```
 
-The top-level `"*"` key holds base settings. Values changed with the window checkbox unchecked in Settings are written here automatically, and scoped values inherit from this block. Saved changes propagate to other windows.
+The top-level `"*"` key holds base settings. With **Local** off, changes to base settings are saved here, and scoped values inherit from this block. Saved changes propagate to other windows.
 
 A legacy `config.cson` is not loaded. Convert it to `config.json` or `config.jsonc` before moving it into your Lumine configuration directory.
 
@@ -48,9 +52,9 @@ Keybindings, snippets, styles and startup code use their own files in the same c
 
 ## Temporary window settings
 
-Local overrides live only in the current window's memory. They are never written to the config file, copied to another window, or included in saved window state. They disappear when you reload or close the window; closing Settings or reloading a package leaves them in place. The window checkbox is unchecked after a window reload.
+Local overrides live only in the current window's memory. They are never written to the config file, copied to another window, or included in saved window state. They disappear when you reload or close the window; closing Settings or reloading a package leaves them in place. **Local** is off after the window reloads.
 
-With the window checkbox checked, check an individual setting's override checkbox to copy its inherited value, then edit it. Unchecking that setting's checkbox removes its exact local override and reveals the latest inherited value. A checked checkbox means an override exists even when it equals the inherited value.
+With **Local** on, check an individual setting's override checkbox to copy its inherited value, then edit it. Unchecking that setting's checkbox removes its exact local override and reveals the latest inherited value. A checked checkbox means an override exists even when it equals the inherited value.
 
 If another window or an external editor changes the config file, this window receives the new global values while keeping its local overrides, including overrides of the same setting. Removing an override reveals the latest global value. A normal global write to a setting in this window also removes that setting's local override for the same selector. Local overrides for other selectors remain intact.
 
@@ -82,7 +86,7 @@ Any setting can be stored under a scope selector. Packages decide whether they r
 
 ### The scope selector
 
-Every configuration page has an editable scope field beside its heading, wrapping below it when the panel is narrow. An empty field means Default and edits the base values; enter a custom selector or use the field's arrow to choose a known selector from the list.
+The scope field sits beside the pinned title. In a narrow panel, select **⋯** to open the scope field, **Local** button and filters. An empty field means Default and edits the base values. Enter a custom selector or use the field's arrow to choose a known selector from the list.
 
 Each setting's checkbox also shows how the owning package reads it: grey means `base`, green means `grammar`, and purple means the full `syntax` scope at a position. This is descriptive metadata; Config still permits a scoped value for every key.
 
@@ -112,7 +116,7 @@ Here tabs render two columns wide by default. Makefiles insert hard tab characte
 
 ### Scoped settings in one window
 
-Check the window checkbox and choose a selector to override that selector's user settings without changing the config file. Changing the checkbox or selector only changes what Settings displays; it does not write values. Local overrides follow the [same priority and lifetime rules](#temporary-window-settings) as base overrides.
+Turn on **Local** and choose a selector to override that selector's user settings without changing the config file. Changing the editing target or selector only changes what Settings displays. Local overrides follow the [same priority and lifetime rules](#temporary-window-settings) as base overrides.
 
 The equivalent API accepts both options:
 
@@ -130,7 +134,7 @@ lumine.config.unset("editor.tabLength", {
 
 ## Scrolling
 
-Set **Smooth Scrolling**, wheel duration, wheel distance, Alt acceleration and the distance and duration of scroll steps in **Core**. Lists and panels use these values directly. Text editors inherit each value until you override it in **Editor** or for a language. Clear the override to follow the inherited value again. The wheel multiplier defaults to 1. Set it to 0.5 in **Editor** to halve wheel travel in text editors only.
+Set **Smooth Scrolling**, wheel duration, wheel distance, Alt acceleration and the distance and duration of scroll steps in **General**. Lists and panels use these values directly. Text editors inherit each value until you override it in **Editor** or for a language. Clear the override to follow the inherited value again. The wheel multiplier defaults to 1. Set it to 0.5 in **Editor** to halve wheel travel in text editors only.
 
 Turning off smooth scrolling or setting a duration to zero makes the corresponding movement immediate. System momentum keeps its supplied deceleration. Scroll steps leave cursor movement and normal Page Up and Page Down unchanged.
 

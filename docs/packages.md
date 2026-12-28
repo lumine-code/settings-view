@@ -18,7 +18,7 @@ Packages are searched in this order:
 
 Only the first copy of a name loads. A dev copy therefore shadows an installed and bundled copy, while an installed copy shadows a bundled one. If two directories in the same place declare one name, the alphabetically first directory wins.
 
-Settings → Packages and Settings → Themes list every copy. A shadowed user or dev copy can be uninstalled; a shadowed bundled copy is informational because bundled files cannot be removed. Settings and enabled state belong to the loaded name, not to an inactive copy.
+Settings → Packages and Settings → Appearance list every copy. A shadowed user or dev copy can be uninstalled; a shadowed bundled copy is informational because bundled files cannot be removed. Settings and enabled state belong to the loaded name, not to an inactive copy.
 
 ## Origin, name, and directory
 
@@ -32,7 +32,7 @@ At most one installed package may occupy an origin or a name. Installing a diffe
 
 ## Installing a package
 
-Open Settings → Install. Search the configured catalogs and filter by All, Packages, or Themes, or enter an install source such as `owner/repo` directly.
+Open Settings → Install. Browse appears first, with Catalog Sources below the results. Search the configured catalogs and filter by All, Packages, or Themes, or enter an install source such as `owner/repo` directly.
 
 When you click Install, Lumine resolves the selected ref to a commit, validates its manifest, prepares the package and production dependencies in staging, and swaps it into `~/.lumine/packages` transactionally. A failed install, update, or replacement leaves the previous copy in place and reports the underlying Git or npm error in a notification.
 
@@ -96,11 +96,15 @@ A disabled package still holds its name. Uninstalling the copy that loads hands 
 
 ## Managing packages and themes
 
-Settings → Packages and Settings → Themes let you configure, enable, disable, or uninstall the loaded copy. Disabling turns its feature off without removing its files and records the name in `core.disabledPackages`. [Package precedence](#where-packages-live) determines which copy becomes active after uninstalling the loaded one and which controls are shown for inactive copies.
+Packages and Installed Themes each show an alphabetical list. Use All, Installed, Bundled or Development to filter by source, then type a name or repository owner to narrow the results. Each card identifies its source.
+
+Open a card to replace the sidebar with a list of the package’s available sections. Select a section to jump to it, or use the back button to return to the previous panel.
+
+Settings → Packages and Settings → Appearance let you configure, enable, disable, or uninstall the loaded copy. Disabling turns its feature off without removing its files and records the name in `core.disabledPackages`. [Package precedence](#where-packages-live) determines which copy becomes active after uninstalling the loaded one and which controls are shown for inactive copies.
 
 ### Choosing a theme
 
-The bundled one-theme package provides one-day-ui and one-night-ui for the interface and one-day-syntax and one-night-syntax for syntax. Choose the light and dark pairs under Settings → Themes. See [Developing a theme](https://github.com/lumine-code/lumine/blob/master/docs/developing-a-theme.md) to build another.
+The bundled one-theme package provides one-day-ui and one-night-ui for the interface and one-day-syntax and one-night-syntax for syntax. Choose the light and dark pairs under Settings → Appearance. See [Developing a theme](https://github.com/lumine-code/lumine/blob/master/docs/developing-a-theme.md) to build another.
 
 ### Command line
 
@@ -126,7 +130,7 @@ See [Developing a package](https://github.com/lumine-code/lumine/blob/master/doc
 
 ## Updates
 
-Package updates are checked under Settings → Update. Editor releases use the separate [lumine-updater](https://github.com/lumine-code/lumine-updater) package, which checks releases and provides installation-specific guidance without downloading or applying an editor update.
+Package updates are checked under Settings → Updates. Editor releases use the separate [lumine-updater](https://github.com/lumine-code/lumine-updater) package, which checks releases and provides installation-specific guidance without downloading or applying an editor update.
 
 ### Package updates
 
@@ -139,4 +143,4 @@ The policy follows the selector used at installation:
 - An explicit tag or commit is pinned and is not checked for newer releases.
 - If a pinned tag is moved upstream, Lumine reports the suspicious change without replacing the installed commit.
 
-Open Settings → Update to check installed, non-shadowed Git packages and show a card for each available update. Updating fetches and validates the exact new commit and uses the same transactional swap as installation; failure leaves the previous version in place.
+Open Settings → Updates to check installed, non-shadowed Git packages and show a card for each available update. Updating fetches and validates the exact new commit and uses the same transactional swap as installation; failure leaves the previous version in place.

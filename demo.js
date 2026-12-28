@@ -15,24 +15,19 @@ module.exports = {
       file: "demo.png",
       caption: "Find installed Jupyter packages in the package manager.",
       timeout: 60000,
-      async run(context) {
-        const { lumine } = context;
-        {
-          await lumine.workspace.open("lumine://config/packages");
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        }
-        {
-          const el = [...document.querySelectorAll(".settings-view lumine-text-editor[mini]")].find(
-            (e) => e.getModel().getPlaceholderText() === "Filter packages by name",
-          );
-          if (!el) throw Error("No package filter");
-          el.getModel().setText("jupyter");
-        }
+      async run({ lumine, waitFor }) {
+        await lumine.workspace.open("lumine://config/packages");
+        const selector =
+          ".settings-view .installed-packages-panel .inventory lumine-text-editor[mini]";
+        await waitFor(() => document.querySelector(selector), "package filter");
+        document.querySelector(selector).getModel().setText("jupyter");
       },
       ready() {
-        return Boolean(
-          document.querySelector(".settings-view")?.innerText.includes("jupyter-view"),
+        const cards = document.querySelectorAll(
+          ".settings-view .installed-packages-panel .package-card:not(.hidden) .package-name",
         );
+        const names = Array.from(cards, (card) => card.textContent);
+        return names.includes("jupyter-view") && names.every((name) => name.includes("jupyter"));
       },
     },
   ],

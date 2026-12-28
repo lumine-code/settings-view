@@ -28,18 +28,18 @@ See [Packages and themes](docs/packages.md) for install sources, catalogs, packa
 Commands available in `lumine-workspace`:
 
 - `settings-view:open`: open the settings view,
-- `settings-view:core`: open the core settings panel,
+- `settings-view:core`: open General settings,
 - `settings-view:editor`: open the editor settings panel,
 - `settings-view:show-keybindings`: open the keybindings panel,
 - `settings-view:install-packages-and-themes`: open the install panel,
-- `settings-view:view-installed-themes`: open the themes panel to view installed themes,
-- `settings-view:uninstall-themes`: open the themes panel to manage themes,
+- `settings-view:view-installed-themes`: open Appearance to view installed themes,
+- `settings-view:uninstall-themes`: open Appearance to manage themes,
 - `settings-view:use-light-mode`: force the light theme mode,
 - `settings-view:use-dark-mode`: force the dark theme mode,
 - `settings-view:use-system-mode`: follow the system light/dark preference,
 - `settings-view:view-installed-packages`: open the packages panel,
 - `settings-view:uninstall-packages`: open the packages panel to manage packages,
-- `settings-view:check-updates`: open the install panel and check for package updates,
+- `settings-view:check-updates`: open Updates and check for package updates,
 - `settings-view:clear-recent-settings`: forget the settings listed as recently opened in the search panel,
 - `settings-view:system`: open the system panel (Windows only).
 
