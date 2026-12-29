@@ -907,6 +907,10 @@
     margin: 0;
   }
 
+  .close-icon.is-hidden {
+    visibility: hidden;
+  }
+
   .keybindings-search-row {
     display: flex;
     gap: calc(var(--ui-spacing) / 2);

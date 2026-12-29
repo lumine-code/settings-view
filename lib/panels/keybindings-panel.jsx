@@ -124,7 +124,7 @@ module.exports = class KeybindingsPanel {
             <button
               ref="clearSearchButton"
               type="button"
-              className="btn btn-default icon icon-x native-key-bindings"
+              className="btn btn-default close-icon icon icon-x native-key-bindings"
               aria-label="Clear keybindings search"
               title="Clear search"
             />
@@ -429,7 +429,7 @@ module.exports = class KeybindingsPanel {
 
   updateResultState(count, filterString) {
     const hasQuery = Boolean(filterString.trim());
-    this.refs.clearSearchButton.style.visibility = hasQuery ? "visible" : "hidden";
+    this.refs.clearSearchButton.classList.toggle("is-hidden", !hasQuery);
     this.refs.keybindingsTable.style.display = count > 0 ? "" : "none";
     this.refs.emptyState.style.display = count === 0 ? "" : "none";
 

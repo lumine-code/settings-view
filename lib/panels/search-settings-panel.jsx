@@ -131,7 +131,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
               <button
                 ref="clearButton"
                 type="button"
-                className="btn btn-default icon icon-x search-settings-clear native-key-bindings"
+                className="btn btn-default close-icon icon icon-x search-settings-clear native-key-bindings"
                 aria-label="Clear settings search"
                 title="Clear search"
               />
@@ -456,9 +456,10 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     // panel with a result list; `renderRecentSettings` brings it back if the
     // list has anything in it.
     this.refs.recentSection.style.display = "none";
-    this.refs.clearButton.style.visibility = this.refs.searchEditor.getBuffer().getLength()
-      ? "visible"
-      : "hidden";
+    this.refs.clearButton.classList.toggle(
+      "is-hidden",
+      !this.refs.searchEditor.getBuffer().getLength(),
+    );
 
     if (state === "initial") {
       this.renderRecentSettings();
