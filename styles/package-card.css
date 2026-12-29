@@ -38,13 +38,10 @@
 
     &.col-lg-4 {
       min-width: 190px;
-      padding: var(--ui-spacing) 0;
-      padding-left: var(--ui-spacing);
-      padding-right: var(--ui-spacing);
+      padding: var(--ui-spacing);
     }
 
     .thumbnail {
-      border-radius: 3px;
       margin: 0;
       min-height: 140px;
       color: var(--text-color);
