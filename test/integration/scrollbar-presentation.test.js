@@ -297,6 +297,73 @@ describe("Settings View panel layout and scrolling", () => {
     assert.equal(view.activePanel.name, "Core");
   });
 
+  it("follows Markdown headings in both directions without nesting the sidebar", async () => {
+    const name = "package-with-docs";
+    const readme = [
+      "# Package-With-Docs",
+      "## Installation",
+      "### Using `npm`",
+      "#### Options",
+      "##### Advanced",
+      "###### Flags",
+      "### Manual",
+      "## Usage",
+      "#### Shortcuts",
+    ].join("\n\n");
+    const pack = {
+      name,
+      path: path.resolve(__dirname, "../../spec/fixtures", name),
+      metadata: { name, version: "1.0.0", readme },
+    };
+    view.showPanel(name, { pack });
+    const detail = view.panelsByName[name];
+    const port = detail.element;
+    port.style.cssText = "flex:none;height:120px;width:620px";
+    const { chapterName, tableOfContents, navigation } = view.refs;
+    navigation.style.width = "1300px";
+    const headings = port.querySelectorAll(".package-readme :is(h1,h2,h3,h4,h5,h6)");
+    const docs = port.querySelectorAll(".package-doc");
+    assert.equal(headings.length, 9);
+    assert.equal(docs.length, 2);
+    const scrollPast = async (heading, expected, delta = 3) => {
+      port.scrollTop +=
+        heading.getBoundingClientRect().bottom - port.getBoundingClientRect().top + delta;
+      await conditionPromise(
+        () => (chapterName.getAttribute("aria-label") ?? chapterName.textContent) === expected,
+      );
+    };
+    await scrollPast(headings[0], "README");
+    await scrollPast(headings[1], "README › Installation");
+    const sourceStyle = getComputedStyle(chapterName.firstElementChild);
+    const headingStyle = getComputedStyle(chapterName.lastElementChild);
+    assert.ok(parseFloat(headingStyle.fontSize) < parseFloat(sourceStyle.fontSize));
+    assert.ok(Number(headingStyle.fontWeight) < Number(sourceStyle.fontWeight));
+    await scrollPast(headings[2], "README › Installation › Using npm");
+    await scrollPast(headings[5], "README › Installation › Using npm › Options › Advanced › Flags");
+    assert.equal(tableOfContents.querySelector(".active").dataset.section, "readme");
+    navigation.style.width = "560px";
+    await conditionPromise(() => chapterName.classList.contains("is-shortened"));
+    assert.equal(chapterName.lastElementChild.textContent, "Flags");
+    assert.ok(!chapterName.lastElementChild.classList.contains("is-omitted"));
+    navigation.style.width = "1300px";
+    await conditionPromise(() => !chapterName.classList.contains("is-shortened"));
+    assert.equal(chapterName.querySelector(".is-omitted"), null);
+    await scrollPast(headings[6], "README › Installation › Manual");
+    await scrollPast(headings[8], "README › Usage › Shortcuts");
+    await scrollPast(headings[1], "README", -5);
+    await scrollPast(docs[0].querySelector("h2"), "Documentation › a.provider › Contract");
+    await scrollPast(docs[1].querySelector("h1"), "Documentation", -5);
+    await scrollPast(docs[1].querySelector("h2"), "Documentation › b.provider › Contract");
+    assert.equal(tableOfContents.querySelector(".active").dataset.section, "docs");
+    assert.equal(tableOfContents.querySelector("li li"), null);
+    assert.equal(tableOfContents.querySelectorAll("li").length, 3);
+    pack.metadata.readme = "# New title\n\n## New chapter";
+    detail.renderReadme();
+    await scrollPast(port.querySelector(".package-readme h2"), "README › New title › New chapter");
+    view.showPanel("Editor");
+    assert.equal(chapterName.textContent, "");
+  });
+
   it("returns from the package outline to the same filtered list", async (t) => {
     t.mock.method(view.packageManager, "getOutdated", async () => []);
     view.showPanel("Packages");

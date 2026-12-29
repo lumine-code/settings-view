@@ -1283,11 +1283,49 @@
     font-weight: bold;
     color: var(--text-color-highlight);
   }
+
+  .settings-chapter-name[aria-label] {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    position: relative;
+
+    &.is-shortened::before {
+      content: "…";
+      flex: none;
+      width: 1em;
+    }
+
+    .settings-path-part {
+      flex: none;
+      &:not(:first-child) {
+        font-size: 0.875em;
+        font-weight: normal;
+        color: var(--text-color);
+      }
+      .icon-chevron-right {
+        display: inline-block;
+        margin-inline: var(--ui-spacing);
+        vertical-align: middle;
+      }
+      &:last-child {
+        flex-shrink: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      &.is-omitted {
+        position: absolute;
+        visibility: hidden;
+        width: max-content;
+      }
+    }
+  }
   .settings-path:has(> .settings-chapter-name:empty) {
     .settings-category {
       max-width: 100%;
     }
-    .icon-chevron-right {
+    > .icon-chevron-right {
       display: none;
     }
   }
@@ -1318,7 +1356,7 @@
   .settings-navigation .settings-path:has(.settings-chapter-name:not(:empty)) {
     /* A bare span after :has() also invalidates editor syntax tokens in Blink. */
     .settings-category-label,
-    .icon-chevron-right {
+    > .icon-chevron-right {
       display: none;
     }
   }

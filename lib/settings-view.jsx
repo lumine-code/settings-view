@@ -260,6 +260,13 @@ module.exports = class SettingsView {
       this.panelCreateCallbacks.Search || this.panelsByName.Search
     );
     this.disposables.add(
+      lumine.tooltips.add(this.refs.chapterName, {
+        title: () =>
+          this.refs.chapterName.classList.contains("is-shortened")
+            ? this.refs.chapterName.getAttribute("aria-label")
+            : "",
+        html: false,
+      }),
       lumine.tooltips.add(this.refs.back, {
         title: () => this.refs.back.getAttribute("aria-label"),
       }),
@@ -670,14 +677,17 @@ module.exports = class SettingsView {
     }
     container.replaceChildren(title, list);
     let active;
-    this.sectionTracker = trackChapters(detail.element, chapterName, sections, (entry) => {
-      const next = links.get(entry);
-      if (next === active) return;
-      active?.classList.remove("active");
-      active?.firstElementChild.removeAttribute("aria-current");
-      active = next;
-      active.classList.add("active");
-      active.firstElementChild.setAttribute("aria-current", "location");
+    this.sectionTracker = trackChapters(detail.element, chapterName, sections, {
+      packageName: detail.pack.name,
+      onSelect: (entry) => {
+        const next = links.get(entry);
+        if (next === active) return;
+        active?.classList.remove("active");
+        active?.firstElementChild.removeAttribute("aria-current");
+        active = next;
+        active.classList.add("active");
+        active.firstElementChild.setAttribute("aria-current", "location");
+      },
     });
     panelMenu.classList.add("hidden");
     shortcuts.classList.add("hidden");

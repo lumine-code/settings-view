@@ -100,6 +100,8 @@ Packages and Installed Themes each show an alphabetical list. Use All, Installed
 
 Open a card to replace the sidebar with a list of the package’s available sections. Select a section to jump to it, or use the back button to return to the previous panel.
 
+As headings scroll out of view in README and Documentation, the header shows the current heading and its parents. Each document starts a new path. If the path is too long to fit, hover over the shortened path to see it in full.
+
 Settings → Packages and Settings → Appearance let you configure, enable, disable, or uninstall the loaded copy. Disabling turns its feature off without removing its files and records the name in `core.disabledPackages`. [Package precedence](#where-packages-live) determines which copy becomes active after uninstalling the loaded one and which controls are shown for inactive copies.
 
 ### Choosing a theme
