@@ -102,6 +102,8 @@ Open a card to replace the sidebar with a list of the package’s available sect
 
 As headings scroll out of view in README and Documentation, the header shows the current heading and its parents. Each document starts a new path. If the path is too long to fit, hover over the shortened path to see it in full.
 
+README and Documentation render TeX equations with MathJax as each document enters view. Use `$x^2$` inline, `$$` delimiters on separate lines or a fenced `math` block. Rendering works offline and each document has its own macro definitions. Images from external sites stay blocked in catalog README previews.
+
 Settings → Packages and Settings → Appearance let you configure, enable, disable, or uninstall the loaded copy. Disabling turns its feature off without removing its files and records the name in `core.disabledPackages`. [Package precedence](#where-packages-live) determines which copy becomes active after uninstalling the loaded one and which controls are shown for inactive copies.
 
 ### Choosing a theme
