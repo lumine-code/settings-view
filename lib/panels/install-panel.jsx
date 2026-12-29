@@ -663,7 +663,7 @@ module.exports = class InstallPanel {
         this.catalogFetchNotifications.push(
           lumine.notifications.addWarning(
             `${result.errors.length} catalog source(s) failed to load.`,
-            { dismissable: true, detail, detailCollapsed: result.errors.length > 1 },
+            { persistent: true, detail, detailCollapsed: result.errors.length > 1 },
           ),
         );
       }

@@ -181,7 +181,7 @@ module.exports = class PackageSnippetsView {
   notifySnippetError(error) {
     lumine.notifications.addError("Unable to load snippets", {
       detail: error.message,
-      dismissable: true,
+      persistent: true,
     });
   }
 

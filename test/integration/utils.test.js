@@ -21,7 +21,7 @@ describe("Utils", () => {
       globalThis.assertCalledWith(
         lumine.notifications.addWarning,
         "Unable to open the external link.",
-        { detail: error.message, dismissable: true },
+        { detail: error.message, persistent: true },
       );
     });
   });

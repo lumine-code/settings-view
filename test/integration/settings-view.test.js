@@ -205,7 +205,7 @@ describe("SettingsView", function () {
 
       const [message, options] = lumine.notifications.addWarning.mock.calls.at(-1).arguments;
       assert.ok(message.includes("disabled the settings-view package"));
-      assert.equal(options.dismissable, true);
+      assert.equal(options.persistent, true);
       assert.equal(options.buttons.length, 1);
       assert.equal(options.buttons[0].text, "Enable Settings View");
 

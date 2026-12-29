@@ -19,7 +19,7 @@ describe("package error notifications", () => {
         {
           detail: `${error.message}\n\n${error.stderr}\n\n${error.stack}`,
           detailCollapsed: true,
-          dismissable: true,
+          persistent: true,
         },
       ],
     ]);
@@ -28,7 +28,7 @@ describe("package error notifications", () => {
   it("uses a concise default when only an error is available", () => {
     notifyPackageError(null, { message: "ENOENT", stderr: "ENOENT" });
     assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
-      ["The package operation failed.", { detail: "ENOENT", dismissable: true }],
+      ["The package operation failed.", { detail: "ENOENT", persistent: true }],
     ]);
   });
 
@@ -38,7 +38,7 @@ describe("package error notifications", () => {
     assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
       [
         "Unable to install the package.",
-        { detail: error.message, stack: error.stack, dismissable: true },
+        { detail: error.message, stack: error.stack, persistent: true },
       ],
     ]);
   });
@@ -46,7 +46,7 @@ describe("package error notifications", () => {
   it("can report a failure without diagnostics", () => {
     notifyPackageError(null, null, "Unable to load the package catalog.");
     assert.deepEqual(globalThis.callArgs(lumine.notifications.addError), [
-      ["Unable to load the package catalog.", { dismissable: true }],
+      ["Unable to load the package catalog.", { persistent: true }],
     ]);
   });
 });

@@ -746,7 +746,7 @@ module.exports = class PackageCard {
           const notification = lumine.notifications.addSuccess(
             `Restart Lumine to complete the update of \`${this.pack.name}\`.`,
             {
-              dismissable: true,
+              persistent: true,
               buttons: [
                 {
                   text: "Restart now",
@@ -832,7 +832,7 @@ module.exports = class PackageCard {
       } catch (error) {
         lumine.notifications.addError(`Unable to change ${this.pack.name}`, {
           detail: error.message,
-          dismissable: true,
+          persistent: true,
         });
       }
     };
@@ -1630,7 +1630,7 @@ module.exports = class PackageCard {
             lumine.packages.enablePackage(this.pack.name).catch((error) => {
               lumine.notifications.addError(`Unable to enable ${this.pack.name}`, {
                 detail: error.message,
-                dismissable: true,
+                persistent: true,
               });
             });
           }

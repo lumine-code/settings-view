@@ -108,7 +108,7 @@ describe("PackageCard", () => {
 
       globalThis.assertCalledWith(lumine.notifications.addError, "Unable to change test-package", {
         detail: error.message,
-        dismissable: true,
+        persistent: true,
       });
     });
 
@@ -212,7 +212,7 @@ describe("PackageCard", () => {
             [
               "Package update failed",
               {
-                dismissable: true,
+                persistent: true,
                 detail: error.message,
                 stack: error.stack,
               },
