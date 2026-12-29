@@ -7,6 +7,7 @@
   }
 
   .package-card {
+    width: 100%;
     padding: calc(var(--ui-spacing) * 1.5);
     margin-bottom: var(--ui-spacing);
     list-style-type: none;
