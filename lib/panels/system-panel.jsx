@@ -11,7 +11,7 @@ module.exports = class SystemPanel {
   render() {
     const { Shell, URI } = this;
     return (
-      <div className="panels-item" tabIndex="0">
+      <div className="panels-item" tabIndex="0" dataset={{ scrollbarKind: "panel" }}>
         {Shell ? <Shell ref="shell" /> : null}
         {URI ? <URI ref="uri" /> : null}
       </div>

@@ -4,6 +4,7 @@ const etch = require("@lumine-code/etch");
 
 module.exports = class WindowsIntegration {
   constructor() {
+    this.changedOptions = new Set();
     etch.initialize(this);
 
     for (const [option, checkbox] of [
@@ -12,7 +13,7 @@ module.exports = class WindowsIntegration {
       [WinShell.folderContextMenu, this.refs.folderContextMenuCheckbox],
     ]) {
       option.isRegistered((isRegistered) => {
-        if (!this.destroyed) checkbox.checked = isRegistered;
+        if (!this.destroyed && !this.changedOptions.has(option)) checkbox.checked = isRegistered;
       });
     }
   }
@@ -119,6 +120,9 @@ module.exports = class WindowsIntegration {
   }
 
   setRegistration(option, shouldBeRegistered) {
+    if (this.destroyed) return;
+    // The initial registry lookup can finish after the user made a choice.
+    this.changedOptions.add(option);
     if (shouldBeRegistered) {
       return option.register(function () {});
     } else {

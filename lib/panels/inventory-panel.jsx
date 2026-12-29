@@ -3,6 +3,7 @@ const etch = require("@lumine-code/etch");
 const { CompositeDisposable, TextEditor } = require("lumine");
 const List = require("../controls/list");
 const ListView = require("../controls/list-view");
+const PanelRefresh = require("../controls/panel-refresh");
 const PackageCard = require("../packages/package-card");
 const readInput = require("../settings/read-input");
 const {
@@ -31,9 +32,16 @@ module.exports = class InventoryPanel {
     this.itemViews = new ListView(this.items, this.refs.cards, (pack) =>
       this.createPackageCard(pack),
     );
+    this.filterRefresh = new PanelRefresh(this.element, () => this.matchPackages());
+    this.cardRefresh = new PanelRefresh(this.element, () => {
+      this.items.setItems(this.packages);
+      this.filterRefresh.request();
+    });
     this.disposables = new CompositeDisposable(
+      this.filterRefresh,
+      this.cardRefresh,
       lumine.scrollbars.bindNavigation(this.element, { wheel: true }),
-      this.refs.filterEditor.onDidStopChanging(() => this.matchPackages()),
+      this.refs.filterEditor.onDidStopChanging(() => this.filterRefresh.request()),
     );
   }
 
@@ -127,8 +135,8 @@ module.exports = class InventoryPanel {
   publish(packages) {
     this.packages = this.inventory(packages);
     this.stopLoading();
-    this.items.setItems(this.packages);
-    this.matchPackages();
+    this.filterRefresh.cancel();
+    this.cardRefresh.request();
   }
 
   createPackageCard(pack) {
@@ -184,6 +192,8 @@ module.exports = class InventoryPanel {
   update() {}
   show() {
     this.element.style.display = "";
+    this.cardRefresh.flush();
+    this.filterRefresh.flush();
   }
   focus() {
     this.refs.filterEditor.element.focus({ preventScroll: true });

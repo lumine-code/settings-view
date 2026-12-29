@@ -1,7 +1,7 @@
 .settings-view {
   /* The panel scrolls as a whole. Its card containers opt out of nested
      scrollbar discovery so measuring descendants cannot force offscreen layout. */
-  .inventory .package-container > .row:has(> .package-card:not(.hidden)) {
+  .package-container[data-scrollbar="none"] > .row:has(> .package-card:not(.hidden)) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 13em;
   }

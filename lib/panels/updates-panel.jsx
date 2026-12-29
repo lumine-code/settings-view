@@ -1,6 +1,8 @@
 /** @jsx etch.dom */
 const { CompositeDisposable } = require("lumine");
 const etch = require("@lumine-code/etch");
+const { isDeepStrictEqual } = require("node:util");
+const PanelRefresh = require("../controls/panel-refresh");
 
 const PackageCard = require("../packages/package-card");
 const notifyPackageError = require("../notify-error");
@@ -17,9 +19,14 @@ module.exports = class UpdatesPanel {
     this.packageCards = [];
     this.destroyed = false;
 
-    this.subscriptions = new CompositeDisposable();
+    this.refresh = new PanelRefresh(this.element, () => {
+      const current = this.pendingUpdates;
+      this.pendingUpdates = null;
+      this.displayUpdates(current);
+    });
+    this.subscriptions = new CompositeDisposable(this.refresh);
     this.subscriptions.add(
-      this.packageManager.onDidChangeAvailableUpdates((packs) => this.displayUpdates(packs)),
+      this.packageManager.onDidChangeAvailableUpdates((packs) => this.publishUpdates(packs)),
     );
 
     this.subscriptions.add(lumine.scrollbars.bindNavigation(this.element, { wheel: true }));
@@ -29,7 +36,7 @@ module.exports = class UpdatesPanel {
 
   render() {
     return (
-      <div className="panels-item" tabIndex="-1">
+      <div className="panels-item" tabIndex="-1" dataset={{ scrollbarKind: "panel" }}>
         <h1 className="panel-title icon icon-cloud-download">
           <span>Available Updates</span>
         </h1>
@@ -45,7 +52,11 @@ module.exports = class UpdatesPanel {
               </button>
               <span ref="updateCount" className="section-heading-count badge badge-flexible" />
             </div>
-            <div ref="updatesContainer" className="container package-container" />
+            <div
+              ref="updatesContainer"
+              className="container package-container"
+              attributes={{ "data-scrollbar": "none" }}
+            />
             <div ref="statusMessage" className="alert alert-info" style={{ display: "none" }} />
             <div
               ref="loadingMessage"
@@ -71,7 +82,7 @@ module.exports = class UpdatesPanel {
     try {
       const packs = await this.packageManager.getGitPackageUpdates();
       // The manager usually publishes through the subscription first.
-      if (this.loading === request) this.displayUpdates(packs);
+      if (this.loading === request) this.publishUpdates(packs);
     } catch (error) {
       if (this.loading !== request) return;
       this.stopLoading();
@@ -87,14 +98,26 @@ module.exports = class UpdatesPanel {
     this.refs.updatesContainer.inert = false;
   }
 
+  publishUpdates(packs) {
+    if (this.destroyed) return;
+    this.pendingUpdates = packs;
+    this.refresh.request();
+    if (this.pendingUpdates && this.loading) this.stopLoading();
+  }
+
   displayUpdates(packs) {
     if (this.destroyed) return;
+    if (isDeepStrictEqual(this.publishedUpdates, packs)) {
+      if (this.loading) this.stopLoading();
+      return;
+    }
     const previous = this.packageCards;
+    const snapshot = packs.map((pack) => ({ ...pack }));
     const cards = [];
     const fragment = document.createDocumentFragment();
     try {
       for (const pack of packs) {
-        const card = new PackageCard(pack, this.settingsView, this.packageManager, {
+        const card = new PackageCard({ ...pack }, this.settingsView, this.packageManager, {
           back: "Update",
         });
         cards.push(card);
@@ -106,6 +129,7 @@ module.exports = class UpdatesPanel {
       }
       this.refs.updatesContainer.replaceChildren(fragment);
       this.packageCards = cards;
+      this.publishedUpdates = snapshot;
     } finally {
       if (this.packageCards !== cards) for (const card of cards) card.destroy();
     }
@@ -118,6 +142,8 @@ module.exports = class UpdatesPanel {
   }
 
   clearCards() {
+    this.publishedUpdates = this.pendingUpdates = null;
+    this.refresh.cancel();
     while (this.packageCards.length) this.packageCards.pop().destroy();
     this.refs.updatesContainer.innerHTML = "";
   }
@@ -128,6 +154,7 @@ module.exports = class UpdatesPanel {
 
   show() {
     this.element.style.display = "";
+    this.refresh.flush();
   }
 
   update() {}

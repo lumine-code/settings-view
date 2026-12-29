@@ -4,7 +4,7 @@ const readInput = require("../settings/read-input");
 const path = require("path");
 const etch = require("@lumine-code/etch");
 const gitHubUrlInfo = require("../catalog/github-url-info");
-const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const PanelRefresh = require("../controls/panel-refresh");
 
 const installation = require("../catalog/installation-tools");
 const { cloneUrlForRepository, parsePackageSource } = installation.source;
@@ -72,17 +72,26 @@ module.exports = class InstallPanel {
     );
     // Debounce the search so it runs shortly after the user stops typing rather
     // than on every keystroke.
-    let searchTimer = null;
+    this.searchRefresh = new PanelRefresh(this.element, () => this.performSearch());
     this.disposables.add(
+      this.searchRefresh,
       this.refs.searchEditor.getBuffer().onDidChange(() => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => this.performSearch(), 700);
+        // An older repository lookup may finish during this debounce. Its
+        // preview must no longer accept installation or replace the draft.
+        const generation = (this.searchGeneration = (this.searchGeneration || 0) + 1);
+        clearTimeout(this.searchTimer);
+        this.searchRefresh.cancel();
+        this.retireGitPackageCard();
+        if (this.destroyed || generation !== this.searchGeneration) return;
+        this.pendingQuery = true;
+        this.setSearchPending(true);
+        this.refs.browseContainer.inert = true;
+        this.searchTimer = setTimeout(() => this.searchRefresh.request(), 700);
       }),
     );
-    this.disposables.add(new Disposable(() => clearTimeout(searchTimer)));
+    this.disposables.add(new Disposable(() => clearTimeout(this.searchTimer)));
     this.disposables.add(
       lumine.commands.add(this.refs.searchEditor.element, "core:confirm", () => {
-        clearTimeout(searchTimer);
         this.performSearch();
       }),
     );
@@ -128,20 +137,17 @@ module.exports = class InstallPanel {
   update() {}
 
   focus() {
-    focusWithHiddenContent(this.refs.searchEditor.element, [
-      this.refs.resultsContainer,
-      this.refs.browseArea,
-      this.refs.pagination,
-    ]);
+    this.refs.searchEditor.element.focus({ preventScroll: true });
   }
 
   show() {
     this.element.style.display = "";
+    this.searchRefresh.flush();
   }
 
   render() {
     return (
-      <div className="panels-item" tabIndex="-1">
+      <div className="panels-item" tabIndex="-1" dataset={{ scrollbarKind: "panel" }}>
         <section className="chapter">
           <h1 ref="browseHeading" className="panel-title icon icon-plus">
             <span>Browse</span>
@@ -181,10 +187,18 @@ module.exports = class InstallPanel {
                 ref="searchMessage"
                 className="alert alert-info search-message icon icon-search"
               />
-              <div ref="resultsContainer" className="container package-container" />
+              <div
+                ref="resultsContainer"
+                className="container package-container"
+                attributes={{ "data-scrollbar": "none" }}
+              />
 
               <div ref="browseArea" className="browse-area">
-                <div ref="browseContainer" className="container package-container" />
+                <div
+                  ref="browseContainer"
+                  className="container package-container"
+                  attributes={{ "data-scrollbar": "none" }}
+                />
               </div>
               <div ref="pagination" className="catalog-pagination" style={{ display: "none" }}>
                 <button
@@ -348,6 +362,12 @@ module.exports = class InstallPanel {
   }
 
   performSearch() {
+    if (this.destroyed) return;
+    if (this.pendingQuery) {
+      clearTimeout(this.searchTimer);
+      this.searchRefresh.cancel();
+      this.pendingQuery = false;
+    }
     // Git refs, and paths on some Git servers, are case-sensitive.
     const text = readInput(this.refs.searchEditor);
     if (text === null) {
@@ -693,7 +713,7 @@ module.exports = class InstallPanel {
       if (this.catalogLoad === load) this.catalogLoad = null;
       if (current()) {
         this.catalogIndexing = false;
-        this.refs.browseContainer.inert = false;
+        this.refs.browseContainer.inert = this.pendingQuery === true;
         this.refs.fetchButton.classList.remove("is-checking");
         this.refs.cancelFetchButton.style.display = "none";
         this.refs.cancelFetchButton.disabled = false;
@@ -950,6 +970,7 @@ module.exports = class InstallPanel {
   }
 
   renderCatalogPackages() {
+    if (this.pendingQuery) return;
     const text = readInput(this.refs.searchEditor);
     if (text === null) return;
     const query = text.trim();

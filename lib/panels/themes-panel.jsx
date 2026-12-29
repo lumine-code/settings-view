@@ -49,7 +49,7 @@ module.exports = class ThemesPanel extends InventoryPanel {
 
   render() {
     return (
-      <div className="panels-item themes-panel" tabIndex="-1">
+      <div className="panels-item themes-panel" tabIndex="-1" dataset={{ scrollbarKind: "panel" }}>
         <section className="chapter">
           <h1 className="panel-title icon icon-paintcan">
             <span>Themes</span>

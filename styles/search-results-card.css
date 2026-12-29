@@ -45,6 +45,8 @@
   }
 
   .search-result {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 8em;
     margin-bottom: var(--ui-spacing);
     border: 1px solid var(--base-border-color);
     border-radius: calc(var(--ui-border-radius) * 2);

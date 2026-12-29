@@ -19,7 +19,7 @@ module.exports = class GeneralPanel {
 
   render() {
     return (
-      <div tabIndex="0" className="panels-item">
+      <div tabIndex="0" className="panels-item" dataset={{ scrollbarKind: "panel" }}>
         <SettingsPanel ref="panel" namespace="core" icon="settings" />
       </div>
     );

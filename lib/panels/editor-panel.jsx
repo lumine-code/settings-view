@@ -19,7 +19,7 @@ module.exports = class EditorPanel {
 
   render() {
     return (
-      <div tabIndex="0" className="panels-item">
+      <div tabIndex="0" className="panels-item" dataset={{ scrollbarKind: "panel" }}>
         <SettingsPanel namespace="editor" icon="code" />
       </div>
     );

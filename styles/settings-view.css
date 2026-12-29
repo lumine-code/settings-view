@@ -1039,13 +1039,28 @@
       display: block;
     }
 
-    tr {
+    tr:not(.keybindings-gap) {
       display: block;
-      margin-bottom: var(--ui-spacing);
-      padding: calc(var(--ui-spacing) / 2) var(--ui-spacing);
-      border: 1px solid var(--base-border-color);
-      border-radius: var(--ui-border-radius);
-      background-color: var(--base-background-color);
+      position: relative;
+      isolation: isolate;
+      /* ListViewport measures the border box. Keep the gap inside it so
+         unmounting a row cannot shorten the list by an extra margin. */
+      padding: calc(var(--ui-spacing) / 2 + 1px) calc(var(--ui-spacing) + 1px)
+        calc(var(--ui-spacing) * 1.5 + 1px);
+
+      &::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 0 0 var(--ui-spacing);
+        border: 1px solid var(--base-border-color);
+        border-radius: var(--ui-border-radius);
+        background-color: var(--base-background-color);
+      }
+    }
+
+    tr.keybindings-gap {
+      display: block;
     }
 
     td {

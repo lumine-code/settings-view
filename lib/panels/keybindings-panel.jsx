@@ -12,6 +12,7 @@ const {
 const etch = require("@lumine-code/etch");
 const path = require("path");
 const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const PanelRefresh = require("../controls/panel-refresh");
 
 module.exports = class KeybindingsPanel {
   static synchronousRenderLimit() {
@@ -56,11 +57,13 @@ module.exports = class KeybindingsPanel {
       button.setAttribute("aria-label", label);
       this.disposables.add(lumine.tooltips.add(button, { title: label }));
     }
+    this.navigation = lumine.scrollbars.bindNavigation(this.element, {
+      wheel: true,
+      // Programmatic movement can precede the native scroll notification.
+      onScroll: () => this.viewport?.update(),
+    });
     this.disposables.add(
-      lumine.scrollbars.bindNavigation(this.element, {
-        wheel: true,
-        onScroll: () => this.viewport?.update(),
-      }),
+      this.navigation,
       lumine.commands.add(
         this.element,
         stopCommandPropagation({
@@ -71,10 +74,22 @@ module.exports = class KeybindingsPanel {
 
     this.platformPattern = new RegExp(`\\.platform-${RegExp.escape(process.platform)}\\b`);
 
+    this.refresh = new PanelRefresh(this.element, () => {
+      if (this.keymapsDirty) this.loadKeyBindings();
+      else this.filterKeyBindings();
+    });
+    const reload = () => {
+      this.keymapsDirty = true;
+      this.refresh.request();
+    };
     this.disposables.add(
-      this.refs.searchEditor.onDidStopChanging(() => this.filterKeyBindings()),
-      lumine.keymaps.onDidReloadKeymap(() => this.loadKeyBindings()),
-      lumine.keymaps.onDidUnloadKeymap(() => this.loadKeyBindings()),
+      this.refresh,
+      this.refs.searchEditor.onDidStopChanging(() => {
+        if (this.filteredRevision !== this.refs.searchEditor.getBuffer().getTextRevision())
+          this.refresh.request();
+      }),
+      lumine.keymaps.onDidReloadKeymap(reload),
+      lumine.keymaps.onDidUnloadKeymap(reload),
     );
     this.loadKeyBindings();
   }
@@ -92,7 +107,7 @@ module.exports = class KeybindingsPanel {
 
   render() {
     return (
-      <div className="panels-item" tabIndex="-1">
+      <div className="panels-item" tabIndex="-1" dataset={{ scrollbarKind: "panel" }}>
         <h1 className="panel-title icon icon-keyboard">
           <span>Keybindings</span>
         </h1>
@@ -236,6 +251,7 @@ module.exports = class KeybindingsPanel {
   }
 
   loadKeyBindings() {
+    this.keymapsDirty = false;
     this.coreKeymapsPath = path.join(lumine.application.getResourcePath(), "keymaps");
     this.userKeymapPath = lumine.keymaps.getUserKeymapPath();
     this.sourceLabelsByPath = new Map();
@@ -251,11 +267,13 @@ module.exports = class KeybindingsPanel {
   }
 
   focus() {
+    if (this.viewport) return this.refs.searchEditor.element.focus({ preventScroll: true });
     focusWithHiddenContent(this.refs.searchEditor.element, [this.refs.keybindingsTable]);
   }
 
   show() {
     this.element.style.display = "";
+    this.refresh.flush();
     this.scheduleRenderBatch();
   }
 
@@ -283,6 +301,7 @@ module.exports = class KeybindingsPanel {
     keyBindings = this.keyBindings,
     filterString = readInput(this.refs.searchEditor),
   ) {
+    this.filteredRevision = this.refs.searchEditor.getBuffer().getTextRevision();
     if (filterString === null) return this.renderKeyBindings([], "");
     const keywords = filterString.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const visibleBindings = keyBindings
@@ -310,9 +329,25 @@ module.exports = class KeybindingsPanel {
   }
 
   renderKeyBindings(bindings, filterString) {
-    this.viewport?.dispose();
-    this.viewport = null;
-    this.refs.keybindingRows.replaceChildren();
+    const preserve =
+      filterString === this.lastFilterString && this.activeSourceFilter === this.lastSource;
+    this.lastFilterString = filterString;
+    this.lastSource = this.activeSourceFilter;
+    if (!preserve) {
+      this.navigation.interrupt();
+      delete this.scrollPosition;
+      this.element.scrollTop = 0;
+    }
+    if (bindings.length <= 200 || !this.viewport) {
+      this.viewport?.dispose();
+      this.viewport = null;
+      this.refs.keybindingRows.replaceChildren();
+      this.refs.keybindingRows.inert = false;
+    } else if (!preserve) {
+      // Keep the previous rows visible until the scheduled replacement,
+      // without accepting a Copy click for the previous filter.
+      this.refs.keybindingRows.inert = true;
+    }
     this.refs.keybindingsTable.setAttribute("aria-rowcount", String(bindings.length + 1));
     let groupCounts;
     let index = 0;
@@ -341,12 +376,27 @@ module.exports = class KeybindingsPanel {
       this.renderNextBatch = () => {
         if (this.element.style.display === "none") return;
         this.renderNextBatch = null;
-        this.viewport = new ListViewport(this.element, this.refs.keybindingRows, {
-          estimate: 44,
-          mount: ({ binding }, index) => {
-            const row = this.elementForKeyBinding(binding);
+        this.viewport ??= new ListViewport(this.element, this.refs.keybindingRows, {
+          // Narrow layouts stack the five cells, including the copy action.
+          estimate:
+            this.element.ownerDocument.defaultView.getComputedStyle(this.refs.keybindingsTable)
+              .display === "block"
+              ? 160
+              : 44,
+          key: (entry) => entry.key,
+          mount: (entry, index) => {
+            const row = this.elementForKeyBinding(entry.binding, { current: () => entry.binding });
             row.setAttribute("aria-rowindex", String(index + 2));
-            return row;
+            return {
+              element: row,
+              rebind(next, nextIndex) {
+                entry = next;
+                if (index !== nextIndex) {
+                  index = nextIndex;
+                  row.setAttribute("aria-rowindex", String(index + 2));
+                }
+              },
+            };
           },
           spacer: () => {
             const tr = this.element.ownerDocument.createElement("tr");
@@ -358,7 +408,24 @@ module.exports = class KeybindingsPanel {
           },
           afterRender: (indices) => this.syncShortcutGroups(indices),
         });
-        this.viewport.setItems(bindings.map((binding) => ({ binding })));
+        // A reload can recreate binding objects. Keep the row, its measured
+        // height and focus when the shortcut and its source are unchanged.
+        // An identical binding can occur more than once.
+        const occurrences = new Map();
+        const rows = bindings.map((binding) => {
+          const identity = JSON.stringify([
+            binding.keystrokes,
+            binding.command,
+            binding.selector,
+            binding.source,
+            this.sourceFor(binding.source),
+          ]);
+          const occurrence = occurrences.get(identity) ?? 0;
+          occurrences.set(identity, occurrence + 1);
+          return { key: identity + occurrence, binding };
+        });
+        this.viewport.setItems(rows, { preserve });
+        this.refs.keybindingRows.inert = false;
       };
       this.scheduleRenderBatch();
     } else if (bindings.length <= KeybindingsPanel.synchronousRenderLimit()) {
@@ -379,7 +446,11 @@ module.exports = class KeybindingsPanel {
   // A shortcut can span the top edge of the window. Repeat it on the
   // first mounted row and never let a rowspan cross a spacer or pinned row.
   syncShortcutGroups(indices) {
-    let first, previous;
+    let first, previous, count;
+    const finish = () => {
+      if (first && first.firstElementChild.rowSpan !== count)
+        first.firstElementChild.rowSpan = count;
+    };
     for (const index of indices) {
       const row = this.viewport.elementAt(index);
       const cell = row.firstElementChild;
@@ -388,13 +459,15 @@ module.exports = class KeybindingsPanel {
       cell.classList.toggle("keybinding-mobile-shortcut", continuation);
       if (continuation) {
         cell.removeAttribute("rowspan");
-        first.firstElementChild.rowSpan++;
+        count++;
       } else {
+        finish();
         first = row;
-        cell.rowSpan = 1;
+        count = 1;
       }
       previous = index;
     }
+    finish();
   }
 
   scheduleRenderBatch() {
@@ -450,7 +523,7 @@ module.exports = class KeybindingsPanel {
     );
   }
 
-  elementForKeyBinding(keyBinding, { renderShortcut = true, shortcutRowSpan = 1 } = {}) {
+  elementForKeyBinding(keyBinding, { renderShortcut = true, shortcutRowSpan = 1, current } = {}) {
     const document = this.element.ownerDocument;
     const { selector, keystrokes, command } = keyBinding;
     const source = this.sourceFor(keyBinding.source);
@@ -494,7 +567,9 @@ module.exports = class KeybindingsPanel {
     copyButton.classList.add("btn", "btn-xs", "icon", "icon-clippy", "copy-keybinding");
     copyButton.textContent = "Copy";
     copyButton.setAttribute("aria-label", `Copy override for ${keystrokes}`);
-    copyButton.addEventListener("click", () => this.copyKeyBinding(keyBinding, copyButton));
+    copyButton.addEventListener("click", () =>
+      this.copyKeyBinding(current ? current() : keyBinding, copyButton),
+    );
     actionsTd.appendChild(copyButton);
     tr.appendChild(actionsTd);
 
@@ -550,7 +625,8 @@ module.exports = class KeybindingsPanel {
 
 function determineSource(filePath, coreKeymapsPath, userKeymapPath) {
   if (!filePath || typeof filePath !== "string") return "Unknown";
-  if (filePath.indexOf(coreKeymapsPath) === 0) return "Core";
+  if (filePath === coreKeymapsPath || filePath.startsWith(coreKeymapsPath + path.sep))
+    return "Core";
   if (filePath === userKeymapPath) return "User";
 
   const pathParts = filePath.split(path.sep);

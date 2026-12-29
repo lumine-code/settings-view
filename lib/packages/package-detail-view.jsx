@@ -357,7 +357,7 @@ module.exports = class PackageDetailView {
       );
     }
     return (
-      <div tabIndex="0" className="package-detail panels-item">
+      <div tabIndex="0" className="package-detail panels-item" dataset={{ scrollbarKind: "panel" }}>
         <section className="section" ref="overview" dataset={{ section: "overview" }}>
           <h1 className="section-heading icon icon-package" ref="title">
             Overview

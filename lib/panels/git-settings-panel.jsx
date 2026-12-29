@@ -19,7 +19,7 @@ module.exports = class GitSettingsPanel {
 
   render() {
     return (
-      <div tabIndex="0" className="panels-item">
+      <div tabIndex="0" className="panels-item" dataset={{ scrollbarKind: "panel" }}>
         <SettingsPanel namespace="git" icon="git-branch" />
       </div>
     );

@@ -31,6 +31,7 @@ module.exports = class UriHandlerPanel {
     this.handleChange = this.handleChange.bind(this);
     this.handleBecomeProtocolClient = this.handleBecomeProtocolClient.bind(this);
     this.isDefaultProtocolClient = false;
+    this.clientRevision = 0;
     // Seed from the registry rather than starting empty: the panel is built
     // lazily, on the first switch to it, so every URI handled before that point
     // is already in the history and would otherwise never be shown.
@@ -182,7 +183,11 @@ module.exports = class UriHandlerPanel {
 
   async handleBecomeProtocolClient(evt) {
     evt.preventDefault();
-    if (await setAsDefaultProtocolClient()) {
+    if (this.destroyed) return;
+    const revision = ++this.clientRevision;
+    const registered = await setAsDefaultProtocolClient();
+    if (this.destroyed || revision !== this.clientRevision) return;
+    if (registered) {
       await this.refreshProtocolClientState();
     } else {
       lumine.notifications.addError("Could not become default protocol client");
@@ -190,7 +195,16 @@ module.exports = class UriHandlerPanel {
   }
 
   async refreshProtocolClientState() {
-    this.isDefaultProtocolClient = isSupported() && (await isDefaultProtocolClient());
-    if (!this.destroyed) await etch.update(this);
+    if (this.destroyed) return;
+    const revision = ++this.clientRevision;
+    const current = isSupported() && (await isDefaultProtocolClient());
+    if (
+      this.destroyed ||
+      revision !== this.clientRevision ||
+      this.isDefaultProtocolClient === current
+    )
+      return;
+    this.isDefaultProtocolClient = current;
+    await etch.update(this);
   }
 };

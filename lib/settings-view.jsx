@@ -98,7 +98,9 @@ module.exports = class SettingsView {
     // untouched (only a trip out and back showed the change) and orphaned its
     // element and subscriptions here. The detail view keeps itself current.
 
-    process.nextTick(() => this.initializePanels());
+    // Renderer events can reach several paints before Node's next tick.
+    // Keep the opener's synchronous panel selection ahead of construction.
+    queueMicrotask(() => this.initializePanels());
   }
 
   update() {}
@@ -286,8 +288,11 @@ module.exports = class SettingsView {
       this.showPanel(this.panelCreateCallbacks["Search"] ? "Search" : "Core");
     }
 
-    if (this.element.ownerDocument.body.contains(this.element)) {
-      // Panels are initialized on the next tick. Their first `focus()` call can
+    if (
+      this.element.ownerDocument.body.contains(this.element) &&
+      !this.refs.panels.contains(this.element.ownerDocument.activeElement)
+    ) {
+      // Panels are initialized asynchronously. Their first `focus()` call can
       // therefore happen before the view is attached, where the browser drops
       // it. Restore focus once attachment is certain so keyboard scrolling is
       // available immediately after opening Settings.
@@ -449,13 +454,15 @@ module.exports = class SettingsView {
     // container here would take it straight back off again. Every panel defines
     // `focus()`, and the ones without an input focus their own element.
     const panel = this.activePanel && this.panelsByName[this.activePanel.name];
+    if (panel?.element.contains(this.element.ownerDocument.activeElement)) return;
     if (panel && panel.element.offsetWidth > 0) {
       // This is a focus restore, not a navigation, and the input a panel focuses
       // sits at its top: without this the browser would scroll it into view and
       // throw away where the user was reading.
-      const { scrollTop } = panel.element;
+      const scrollTop = panel.scrollPosition ?? panel.element.scrollTop;
       panel.focus();
       panel.element.scrollTop = scrollTop;
+      delete panel.scrollPosition;
       return;
     }
 
@@ -483,24 +490,33 @@ module.exports = class SettingsView {
   //   the panel. Options may include (but are not limited to):
   //   * `uri` the URI the panel was launched from
   showPanel(name, options) {
+    if (this.destroyed) return;
     if (name === "URI Handling") {
       name = "System";
       options = { ...options, uri: "lumine://config/uri-handling" };
     }
-    if (this.activePanel) {
-      const prev = this.panelsByName[this.activePanel.name];
-      if (prev) {
-        prev.scrollPosition = prev.element.scrollTop;
-      }
+    const previous = this.activePanel && this.panelsByName[this.activePanel.name];
+    if (previous && !previous.beforeShow && name === this.activePanel.name) {
+      // Reparenting the live scope selector blurs its input and can commit
+      // a partially typed selector when selecting this same section again.
+      this.deferredPanel = null;
+      this.setActivePanel(name, options);
+      this.focusActivePanel();
+      if (name === "System" && options?.uri?.includes("/uri-handling")) previous.revealURI?.();
+      return;
+    }
+    if (previous && this.element.style.display !== "none") {
+      lumine.scrollbars.interrupt?.(previous.element);
+      previous.scrollPosition = previous.element.scrollTop;
     }
 
     const panel = this.getOrCreatePanel(name, options);
     if (panel) {
       this.appendPanel(panel, options, name);
       if (!this.detailOwner) this.makePanelMenuActive(name);
+      this.deferredPanel = null;
       this.setActivePanel(name, options);
       if (name === "System" && options?.uri?.includes("/uri-handling")) panel.revealURI?.();
-      this.deferredPanel = null;
     } else {
       this.deferredPanel = { name, options };
     }
@@ -542,7 +558,11 @@ module.exports = class SettingsView {
     const options = panel ? { uri } : { uri, pack: { name: namespace }, back: "Search" };
 
     this.showPanel(panelName, options);
-    process.nextTick(() => this.revealSetting(path));
+    const owner = this.activePanel;
+    process.nextTick(() => {
+      if (!this.destroyed && owner === this.activePanel && owner?.name === panelName)
+        this.revealSetting(path);
+    });
     return saving;
   }
 
@@ -576,6 +596,7 @@ module.exports = class SettingsView {
     clearTimeout(this.revealSettingTimeout);
     this.revealedSettingElement = target;
     target.classList.add("search-settings-match");
+    lumine.scrollbars.interrupt?.(panel.element);
     target.scrollIntoView({ block: "center" });
 
     const focusTarget =
@@ -735,13 +756,26 @@ module.exports = class SettingsView {
   }
 
   setActivePanel(name, options = {}) {
+    const previous = this.activePanel;
     this.activePanel = { name, options };
 
     const panel = this.panelsByName[name];
-    if (panel && panel.scrollPosition) {
+    if (panel && panel.scrollPosition != null && this.element.style.display !== "none") {
       panel.element.scrollTop = panel.scrollPosition;
       delete panel.scrollPosition;
     }
+    // The workspace can satisfy an exact URI from its index without asking
+    // the opener again. Keep that key aligned with sidebar navigation.
+    let route = options.uri;
+    if (!route && previous && previous.name !== name)
+      route = byId.has(name) ? "lumine://config/" + name.toLowerCase() : "lumine://config";
+    if (!route) return;
+    const oldURI = this.uri;
+    this.uri =
+      scopeContext.get() && !scopeSelectorFromURI(route)
+        ? uriWithScope(route, scopeContext.get())
+        : route;
+    if (oldURI !== this.uri) this.emitter.emit("did-change-uri", { oldURI, newURI: this.uri });
   }
 
   removePanel(name) {

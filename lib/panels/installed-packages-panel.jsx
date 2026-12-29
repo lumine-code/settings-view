@@ -1,6 +1,7 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
 const InventoryPanel = require("./inventory-panel");
+const PanelRefresh = require("../controls/panel-refresh");
 const { packageOrigin } = require("../utils");
 
 module.exports = class InstalledPackagesPanel extends InventoryPanel {
@@ -16,10 +17,15 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
     // Rebuild the list when a package is installed or updated.
     this.disposables.add(this.packageManager.on("package-updated package-installed", reloadSoon));
     this.availableUpdates = this.packageManager.getAvailableUpdates();
+    this.updatesRefresh = new PanelRefresh(this.element, () => {
+      this.cardRefresh.flush();
+      this.displayPackageUpdates(this.availableUpdates);
+    });
     this.disposables.add(
+      this.updatesRefresh,
       this.packageManager.onDidChangeAvailableUpdates((updates) => {
         this.availableUpdates = updates;
-        this.displayPackageUpdates(updates);
+        this.updatesRefresh.request();
       }),
     );
 
@@ -42,7 +48,11 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
 
   render() {
     return (
-      <div className="panels-item installed-packages-panel" tabIndex="-1">
+      <div
+        className="panels-item installed-packages-panel"
+        tabIndex="-1"
+        dataset={{ scrollbarKind: "panel" }}
+      >
         <h1 className="panel-title icon icon-package">
           <span>Packages</span>
         </h1>
@@ -53,6 +63,11 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
 
   countCopies(name) {
     return this.packages.filter((pack) => pack.name === name).length;
+  }
+
+  show() {
+    super.show();
+    this.updatesRefresh.flush();
   }
 
   loadPackages() {
@@ -70,7 +85,7 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
       .then((packages) => {
         if (!isCurrent()) return;
         this.availableUpdates = packages;
-        this.displayPackageUpdates(packages);
+        this.updatesRefresh.request();
       })
       .catch(reportError);
 
@@ -79,7 +94,7 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
       .then((packages) => {
         if (!isCurrent()) return;
         this.publish(packages);
-        this.displayPackageUpdates(this.availableUpdates);
+        this.updatesRefresh.request();
       })
       .catch((error) => {
         if (isCurrent()) this.stopLoading();

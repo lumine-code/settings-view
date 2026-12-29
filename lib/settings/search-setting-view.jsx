@@ -6,11 +6,17 @@ const { destination } = require("../navigation");
 const { getSettingTitle } = require("../controls/rich-title");
 
 module.exports = class SearchSettingView {
-  constructor(setting, settingsView, query = "") {
+  constructor(
+    setting,
+    settingsView,
+    query = "",
+    pattern = SearchSettingView.highlightPattern(query),
+  ) {
     this.settingsView = settingsView;
     this.setting = setting;
     this.destination = destination(setting.path);
     this.query = query;
+    this.pattern = pattern;
     this.disposables = new CompositeDisposable();
 
     etch.initialize(this);
@@ -68,24 +74,21 @@ module.exports = class SearchSettingView {
     return this.destination.uri;
   }
 
-  highlightText(text) {
-    if (!text || !this.query) return text || "";
-    const terms = this.query
+  static highlightPattern(query) {
+    if (!query) return null;
+    const terms = query
       .trim()
       .split(/\s+/)
       .filter(Boolean)
       .sort((a, b) => b.length - a.length);
-    if (terms.length === 0) return text;
-
-    const expression = new RegExp(`(${terms.map(this.escapeRegExp).join("|")})`, "ig");
-    return text.split(expression).map((part, index) => {
-      const matched = terms.some((term) => term.toLowerCase() === part.toLowerCase());
-      return matched ? <mark key={index}>{part}</mark> : part;
-    });
+    return terms.length ? new RegExp(`(${terms.map(RegExp.escape).join("|")})`, "ig") : null;
   }
 
-  escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  highlightText(text) {
+    if (!text || !this.pattern) return text || "";
+    return text
+      .split(this.pattern)
+      .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
   }
 
   getIcon() {

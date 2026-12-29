@@ -4,7 +4,7 @@ const stopCommandPropagation = require("../controls/stop-command-propagation");
 const { TextEditor, CompositeDisposable, Disposable } = require("lumine");
 const etch = require("@lumine-code/etch");
 const CollapsibleSectionPanel = require("../settings/collapsible-section-panel");
-const focusWithHiddenContent = require("../controls/focus-with-hidden-content");
+const PanelRefresh = require("../controls/panel-refresh");
 const SearchSettingView = require("../settings/search-setting-view");
 const recentSettings = require("../settings/recent-settings");
 const scopeContext = require("../settings/scope-context");
@@ -40,16 +40,28 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
       button.dataset.searchFilter = key;
     this.updateFilterButtons();
 
-    this.subscriptions = new CompositeDisposable();
+    this.searchRefresh = new PanelRefresh(this.element, () => this.matchSettings());
+    this.recentRefresh = new PanelRefresh(this.element, () => {
+      if (this.searchState === "initial") this.renderRecentSettings();
+    });
+    this.subscriptions = new CompositeDisposable(this.searchRefresh, this.recentRefresh);
     this.subscriptions.add(
       recentSettings.onDidChange(() => {
-        if (this.searchState === "initial") this.renderRecentSettings();
+        if (this.searchState === "initial") this.recentRefresh.request();
       }),
     );
-    const refreshModified = () => {
-      if (!scopeContext.getModifiedOnly() || this.element.style.display === "none") return;
+    const refreshModified = (event) => {
+      if (
+        !scopeContext.getModifiedOnly() &&
+        !(
+          this.searchState !== "initial" &&
+          (event?.affectsConfiguration?.("settings-view.searchSettingsMetadata") ||
+            event?.affectsConfiguration?.("settings-view.searchSettingsMinimumScore"))
+        )
+      )
+        return;
       clearTimeout(this.refreshTimer);
-      this.refreshTimer = setTimeout(() => this.matchSettings(), 0);
+      this.refreshTimer = setTimeout(() => this.searchRefresh.request(), 0);
     };
     this.subscriptions.add(
       scopeContext.onDidChange(refreshModified),
@@ -71,7 +83,8 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
     this.subscriptions.add(
       this.refs.searchEditor.onDidStopChanging(() => {
-        this.matchSettings();
+        if (this.matchedRevision !== this.refs.searchEditor.getBuffer().getTextRevision())
+          this.searchRefresh.request();
       }),
     );
 
@@ -81,7 +94,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     // a recently-opened setting belonging to such a package is not dropped.
     this.subscriptions.add(
       lumine.packages.onDidActivateInitialPackages(() => {
-        if (this.searchState === "initial") this.renderRecentSettings();
+        if (this.searchState === "initial") this.recentRefresh.request();
       }),
     );
 
@@ -89,18 +102,17 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
   }
 
   focus() {
-    focusWithHiddenContent(this.refs.searchEditor.element, [
-      this.refs.recentSection,
-      this.refs.resultsSection,
-    ]);
+    this.refs.searchEditor.element.focus({ preventScroll: true });
   }
 
   show() {
     this.element.style.display = "";
     // Opening a setting leaves this panel and comes back to it, so the list is
     // stale by the time it is shown again.
-    if (scopeContext.getModifiedOnly()) this.matchSettings();
-    else if (this.searchState === "initial") this.renderRecentSettings();
+    if (scopeContext.getModifiedOnly()) this.searchRefresh.request();
+    else this.searchRefresh.flush();
+    if (this.searchState === "initial") this.recentRefresh.request();
+    else this.recentRefresh.cancel();
   }
 
   destroy() {
@@ -115,7 +127,11 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
   render() {
     return (
-      <div className="panels-item search-settings-panel" tabIndex="-1">
+      <div
+        className="panels-item search-settings-panel"
+        tabIndex="-1"
+        dataset={{ scrollbarKind: "panel" }}
+      >
         <h1 className="panel-title icon icon-search">
           <span>Search Settings</span>
         </h1>
@@ -169,14 +185,24 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
             <section ref="recentSection" className="sub-section search-results">
               <h3 className="sub-section-heading icon icon-history">Recently opened</h3>
-              <div ref="recentResults" className="container package-container" role="list" />
+              <div
+                ref="recentResults"
+                className="container package-container"
+                role="list"
+                attributes={{ "data-scrollbar": "none" }}
+              />
             </section>
 
             <section ref="resultsSection" className="sub-section search-results">
               <h3 ref="searchHeader" className="sub-section-heading icon icon-list-unordered">
                 Results
               </h3>
-              <div ref="searchResults" className="container package-container" role="list" />
+              <div
+                ref="searchResults"
+                className="container package-container"
+                role="list"
+                attributes={{ "data-scrollbar": "none" }}
+              />
             </section>
           </div>
         </section>
@@ -203,7 +229,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
         this.refs.searchEditor.setText(
           modified ? ("@modified " + text).trim() : text.replace(MODIFIED_TOKEN, "").trim(),
         );
-        this.matchSettings();
+        this.searchRefresh.request();
       }),
       new Disposable(() => this.refs.clearButton.removeEventListener("click", clearHandler)),
       new Disposable(() => this.refs.filterGroup.removeEventListener("click", filterHandler)),
@@ -234,9 +260,10 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
 
   matchSettings() {
     clearTimeout(this.refreshTimer);
-    this.clearSearchResults();
+    this.matchedRevision = this.refs.searchEditor.getBuffer().getTextRevision();
     const text = readInput(this.refs.searchEditor);
     if (text === null) {
+      this.clearSearchResults();
       this.updateSearchState("unavailable");
       this.refs.searchStatus.textContent = "Search is unavailable until the query is shortened.";
       return;
@@ -291,6 +318,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     const { searchTerm, filter, modified } = this.parseQuery(text);
     scopeContext.setModifiedOnly(modified);
     if (!searchTerm && !modified) {
+      this.clearSearchResults();
       this.updateSearchState("initial");
       return [];
     }
@@ -312,12 +340,15 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     if (!searchTerm) return this.renderResults(rankedResults, searchTerm);
 
     for (const setting of rankedResults) {
+      // The highlight spans are literal matches in the title and path.
+      // Scoring a description needs no per-character trace.
       setting.rank = this.generateRanks(
         searchTerm,
         setting.title,
         setting.description,
         setting.namespace,
         setting.path.slice(setting.namespace.length + 1),
+        false,
       );
     }
 
@@ -399,10 +430,10 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     return string?.toLowerCase() ?? "";
   }
 
-  generateRanks(searchText, title, description, settingName, settingItem) {
+  generateRanks(searchText, title, description, settingName, settingItem, indexes = true) {
     const candidate = [settingName, settingItem, title].filter(Boolean).join(" ");
-    const result = this.getScore(candidate, searchText);
-    const descriptionResult = this.getScore(description, searchText);
+    const result = this.getScore(candidate, searchText, indexes);
+    const descriptionResult = this.getScore(description, searchText, false);
     const descriptionScore =
       result.score > 0 ? descriptionResult.score * 0.01 : descriptionResult.score * 0.35;
 
@@ -425,10 +456,34 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     const visibleRanks = scopeContext.getModifiedOnly()
       ? filteredRanks
       : filteredRanks.slice(0, MAX_RESULTS);
-    for (const setting of visibleRanks) {
-      const searchView = new SearchSettingView(setting, this.settingsView, query);
-      this.refs.searchResults.appendChild(searchView.element);
-      this.searchResults.push(searchView);
+    const metadata = lumine.config.get("settings-view.searchSettingsMetadata");
+    const unchanged =
+      this.metadata === metadata &&
+      this.searchResults.length === visibleRanks.length &&
+      this.searchResults.every(({ setting, query: previousQuery }, index) => {
+        const next = visibleRanks[index];
+        return (
+          previousQuery === query &&
+          setting.path === next.path &&
+          setting.title === next.title &&
+          setting.description === next.description &&
+          setting.rank?.totalScore === next.rank?.totalScore
+        );
+      });
+    if (!unchanged) {
+      const fragment = this.element.ownerDocument.createDocumentFragment();
+      const next = [];
+      const pattern = SearchSettingView.highlightPattern(query);
+      for (const setting of visibleRanks) {
+        const searchView = new SearchSettingView(setting, this.settingsView, query, pattern);
+        fragment.appendChild(searchView.element);
+        next.push(searchView);
+      }
+      const previous = this.searchResults;
+      this.searchResults = next;
+      this.metadata = metadata;
+      this.refs.searchResults.replaceChildren(fragment);
+      for (const result of previous) result.destroy();
     }
 
     let label = query;
@@ -476,9 +531,9 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
     }
   }
 
-  getScore(candidate, query) {
+  getScore(candidate, query, recordMatchIndexes = true) {
     if (!candidate || !query) return { score: 0, matchIndexes: [] };
-    const result = lumine.tools.fuzzyMatcher.match(candidate, query, { recordMatchIndexes: true });
+    const result = lumine.tools.fuzzyMatcher.match(candidate, query, { recordMatchIndexes });
     return result
       ? { score: result.score, matchIndexes: result.matchIndexes }
       : { score: 0, matchIndexes: [] };
