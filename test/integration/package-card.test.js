@@ -105,8 +105,12 @@ describe("PackageCard", () => {
         assert.equal(avatarCache.avatar.mock.calls.at(-1).arguments[0], "owner");
         assert.equal(
           avatar.getAttribute("src"),
-          closeBeforeResponse ? initialSource : `file://${avatarPath}`,
+          closeBeforeResponse ? initialSource : lumine.application.getMediaURL(avatarPath),
         );
+        if (!closeBeforeResponse) {
+          await avatar.decode();
+          assert.ok(avatar.naturalWidth > 0);
+        }
       } finally {
         if (!card.destroyed) await card.destroy();
         completeResponse(avatarPath);

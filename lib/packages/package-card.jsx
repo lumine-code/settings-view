@@ -5,7 +5,6 @@ const etch = require("@lumine-code/etch");
 const BadgeView = require("../controls/badge-view");
 const { SelectBox } = require("../controls/select-box");
 const fs = require("fs");
-const path = require("path");
 const semver = require("semver");
 
 const {
@@ -879,16 +878,7 @@ module.exports = class PackageCard {
   loadCachedMetadata() {
     if (repoUrlFromRepository(this.pack.repository) === lumine.branding.urlCoreRepo) {
       // Don't hit the web for our bundled packages. Just use the local image.
-      let avatarPath = path.join(process.resourcesPath, "lumine.png");
-      if (!fs.existsSync(avatarPath)) {
-        avatarPath = path.join(
-          lumine.application.getResourcePath(),
-          "resources",
-          "app-icons",
-          "lumine.png",
-        );
-      }
-      this.refs.avatar.src = `file://${avatarPath}`;
+      this.refs.avatar.src = "../resources/app-icons/lumine.png";
     } else {
       // The avatar is fetched from the author's GitHub avatar URL by owner
       // login, never the package registry, so it is safe for catalog cards too.
@@ -896,7 +886,7 @@ module.exports = class PackageCard {
       if (!owner) return;
       this.avatarCache.avatar(owner, (err, avatarPath) => {
         if (!this.destroyed && !err && avatarPath && this.refs.avatar) {
-          this.refs.avatar.src = `file://${avatarPath}`;
+          this.refs.avatar.src = lumine.application.getMediaURL(avatarPath);
         }
       });
     }
