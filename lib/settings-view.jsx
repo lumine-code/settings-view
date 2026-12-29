@@ -162,10 +162,21 @@ module.exports = class SettingsView {
           <div className="config-back-row hidden" ref="backRow">
             <button
               type="button"
-              className="icon icon-arrow-left config-back"
+              className="config-back"
               ref="back"
               onclick={() => this.showPanel(this.detailOwner.backPanel)}
-            />
+            >
+              <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
+                <path
+                  d="M23 10H3 M10 3L3 10L10 17"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           </div>
           <div className="settings-heading-row" ref="heading">
             <div className="settings-path">

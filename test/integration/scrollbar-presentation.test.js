@@ -317,7 +317,15 @@ describe("Settings View panel layout and scrolling", () => {
     assert.equal(toc.querySelector("li").textContent, "Overview");
     assert.ok(toc.querySelector('[data-section="settings"]'));
     assert.equal(toc.querySelector("li li"), null);
-    assert.ok(view.refs.back.offsetHeight > 0);
+    const sidebar = view.refs.sidebar.getBoundingClientRect();
+    const back = view.refs.back.getBoundingClientRect();
+    assert.ok(back.height > 0);
+    assert.ok(Math.abs(back.width - sidebar.width / 2) <= 1);
+    assert.ok(Math.abs(back.left + back.width / 2 - (sidebar.left + sidebar.width / 2)) <= 1);
+    const arrow = view.refs.back.querySelector("svg").getBoundingClientRect();
+    assert.ok(arrow.width > 0 && arrow.height > 0);
+    assert.ok(Math.abs(arrow.left + arrow.width / 2 - (sidebar.left + sidebar.width / 2)) <= 1);
+    assert.equal(getComputedStyle(view.refs.back).backgroundColor, "rgba(0, 0, 0, 0)");
     assert.equal(view.refs.back.textContent, "");
     assert.equal(view.refs.back.getAttribute("aria-label"), "Back to Packages");
     assert.equal(getComputedStyle(view.refs.back).borderLeftWidth, "0px");

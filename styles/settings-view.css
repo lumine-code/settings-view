@@ -1181,19 +1181,45 @@
     width: var(--settings-sidebar-width);
     flex: none;
     box-sizing: border-box;
-    padding-inline: var(--ui-spacing);
   }
 
   .config-shortcuts {
+    padding-inline: var(--ui-spacing);
     justify-content: space-between;
     gap: 2px;
+
+    > button {
+      width: 32px;
+      &::before {
+        margin: 0;
+      }
+      &:hover {
+        background: var(--background-color-highlight);
+      }
+      &[aria-current="page"] {
+        background: var(--settings-accent-tint);
+      }
+    }
+  }
+
+  .config-back-row {
+    justify-content: center;
+  }
+
+  .config-back {
+    width: 50%;
+    color: var(--text-color-subtle);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--text-color-highlight);
+    }
   }
 
   .config-shortcuts > button,
   .config-back {
     display: grid;
     place-items: center;
-    width: 32px;
     height: 32px;
     min-width: 0;
     padding: 0;
@@ -1205,17 +1231,8 @@
     &[hidden] {
       display: none;
     }
-    &::before {
-      margin: 0;
-    }
-    &:hover {
-      background: var(--background-color-highlight);
-    }
     &:focus-visible {
       outline: 2px solid var(--accent-indicator-color);
-    }
-    &[aria-current="page"] {
-      background: var(--settings-accent-tint);
     }
   }
 
