@@ -346,17 +346,58 @@ describe("Settings panel navigation", () => {
     await frame();
     const before = panel.element.scrollTop;
     assert.ok(before > 5000);
+    assert.ok(original?.isConnected);
+    const top = original.getBoundingClientRect().top;
+    const publish = t.mock.method(panel.viewport, "setItems");
     view.showPanel("Editor");
+    keys[702] = { ...keys[702] };
     query.mock.resetCalls();
     for (let i = 0; i < 6; i++) lumine.keymaps.emitter.emit("did-reload-keymap");
     await frame();
     assert.equal(query.mock.callCount(), 0);
     view.showPanel("Keybindings");
     await frame();
+    assert.ok(Math.abs(original.getBoundingClientRect().top - top) <= 1);
     await frame();
     assert.equal(query.mock.callCount(), 1);
+    assert.equal(publish.mock.callCount(), 0);
     assert.ok(panel.viewport.elementAt(702) === original);
     assert.ok(Math.abs(panel.element.scrollTop - before) <= 1);
+    const copy = t.mock.method(panel, "copyKeyBinding", () => {});
+    original.querySelector("button").click();
+    assert.ok(copy.mock.calls[0].arguments[0] === keys[702]);
+  });
+
+  it("keeps the first visible shortcut at the same inset after resizing the hidden section", async (t) => {
+    const keys = rows(900);
+    t.mock.method(lumine.keymaps, "getKeyBindings", () => keys.slice());
+    view.showPanel("Keybindings");
+    const panel = view.panelsByName.Keybindings;
+    const port = panel.element;
+    port.style.cssText = "width:720px;height:420px;flex:none";
+    await globalThis.waitForFrames(() => panel.viewport);
+    panel.viewport.reveal(702);
+    await frame();
+    await frame();
+    const first = () => {
+      const top = port.getBoundingClientRect().top;
+      return [...panel.refs.keybindingRows.querySelectorAll("tr[data-command]")].find(
+        (row) => row.getBoundingClientRect().bottom > top,
+      );
+    };
+    const anchor = first();
+    assert.ok(anchor);
+    const inset = () => anchor.getBoundingClientRect().top - port.getBoundingClientRect().top;
+    const before = inset();
+    view.showPanel("Editor");
+    port.style.height = "320px";
+    lumine.keymaps.emitter.emit("did-reload-keymap");
+    view.showPanel("Keybindings");
+    for (let i = 0; i < 3; i++) {
+      await frame();
+      assert.ok(first() === anchor, "first visible shortcut changed");
+      assert.ok(Math.abs(inset() - before) <= 1, "shortcut jumped on return");
+    }
   });
 
   it("keeps a visible shortcut at the same offset when a large keymap changes above it", async (t) => {

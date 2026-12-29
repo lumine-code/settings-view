@@ -96,6 +96,7 @@ module.exports = class KeybindingsPanel {
 
   destroy() {
     this.viewport?.dispose();
+    this.viewportRows = null;
     this.renderNextBatch = null;
     for (const timeout of this.copyFeedbackTimeouts) clearTimeout(timeout);
     this.copyFeedbackTimeouts.clear();
@@ -341,6 +342,7 @@ module.exports = class KeybindingsPanel {
     if (bindings.length <= 200 || !this.viewport) {
       this.viewport?.dispose();
       this.viewport = null;
+      this.viewportRows = null;
       this.refs.keybindingRows.replaceChildren();
       this.refs.keybindingRows.inert = false;
     } else if (!preserve) {
@@ -424,7 +426,21 @@ module.exports = class KeybindingsPanel {
           occurrences.set(identity, occurrence + 1);
           return { key: identity + occurrence, binding };
         });
-        this.viewport.setItems(rows, { preserve });
+        const previous = this.viewportRows;
+        if (
+          preserve &&
+          previous?.length === rows.length &&
+          rows.every((row, i) => row.key === previous[i].key)
+        ) {
+          // A forced refill after a distant reveal can introduce unmeasured
+          // rows above the anchor. Keep the current window and pass only the
+          // fresh binding objects to its Copy handlers.
+          for (let i = 0; i < rows.length; i++) previous[i].binding = rows[i].binding;
+          this.viewport.update();
+        } else {
+          this.viewportRows = rows;
+          this.viewport.setItems(rows, { preserve });
+        }
         this.refs.keybindingRows.inert = false;
       };
       this.scheduleRenderBatch();
