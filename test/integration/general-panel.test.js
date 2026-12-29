@@ -35,9 +35,16 @@ it("inherits Core scrolling before an Editor override and after reset", async (t
   }
   const lists = core.element.querySelector('[id="core.smoothScrolling"]');
   const text = editor.element.querySelector('[id="editor.smoothScrolling"]');
+  const middle = editor.element.querySelector('[id="editor.middleClickScroll"]');
+  assert.equal(middle.closest(".settings-chapter"), text.closest(".settings-chapter"));
+  assert.equal(middle.checked, true);
+  assert.equal(core.element.querySelector('[id="core.middleClickScroll"]'), null);
   const override = (panel, key) =>
     panel.element.querySelector(`.scope-override-toggle[data-setting-key="${key}"]`);
   const editorOverride = override(editor, "editor.smoothScrolling");
+  override(editor, "editor.middleClickScroll").click();
+  middle.click();
+  assert.equal(lumine.config.get("editor.middleClickScroll"), false);
   override(core, "core.smoothScrolling").click();
   lists.click();
   assert.equal(lumine.config.get("core.smoothScrolling"), false);
