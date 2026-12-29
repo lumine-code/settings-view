@@ -243,7 +243,7 @@ module.exports = class InstallPanel {
                     ref="addCatalogButton"
                     type="button"
                     className="btn icon icon-plus catalog-source-button native-key-bindings"
-                    aria-label="Add catalog"
+                    attributes={{ "aria-label": "Add catalog" }}
                     onclick={this.didClickAddCatalog.bind(this)}
                   />
                 </div>
@@ -283,7 +283,7 @@ module.exports = class InstallPanel {
                     ref="catalogSourceErrorClose"
                     type="button"
                     className="close icon icon-x native-key-bindings"
-                    aria-label="Dismiss catalog error"
+                    attributes={{ "aria-label": "Dismiss catalog error" }}
                     onclick={() => this.hideCatalogSourceError()}
                   />
                   <span ref="catalogSourceErrorMessage" />

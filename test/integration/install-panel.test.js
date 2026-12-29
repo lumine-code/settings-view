@@ -42,6 +42,11 @@ describe("InstallPanel", function () {
   });
 
   it("uses one repository input for packages and themes", function () {
+    assert.equal(panel.refs.addCatalogButton.getAttribute("aria-label"), "Add catalog");
+    assert.equal(
+      panel.refs.catalogSourceErrorClose.getAttribute("aria-label"),
+      "Dismiss catalog error",
+    );
     assert.equal(panel.refs.searchPackagesButton, undefined);
     assert.equal(panel.refs.searchThemesButton, undefined);
     assert.ok(panel.refs.installHeading.textContent.includes("Catalog Sources"));

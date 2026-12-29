@@ -91,6 +91,15 @@ describe("Settings panel navigation", () => {
       }
       const panel = new WindowsIntegration();
       t.after(() => panel.destroy());
+      for (const field of [
+        panel.refs.fileHandlerCheckbox,
+        panel.refs.fileContextMenuCheckbox,
+        panel.refs.folderContextMenuCheckbox,
+      ]) {
+        const label = field.getAttribute("aria-labelledby");
+        assert.equal(label, field.id + "-title");
+        assert.ok(panel.element.querySelector("#" + CSS.escape(label))?.textContent.trim());
+      }
       panel.refs.fileHandlerCheckbox.click();
       assert.equal(WinShell.fileHandler.register.mock.callCount(), 1);
       reads.get(WinShell.fileHandler)(false);

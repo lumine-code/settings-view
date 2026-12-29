@@ -67,7 +67,7 @@ module.exports = class InventoryPanel {
           <button
             type="button"
             className="icon-sync section-heading-refresh native-key-bindings"
-            aria-label={"Refresh installed " + this.kind}
+            attributes={{ "aria-label": "Refresh installed " + this.kind }}
             title="Refresh list"
             onclick={() => this.loadPackages()}
           />
@@ -76,14 +76,14 @@ module.exports = class InventoryPanel {
           ref="sources"
           className="btn-group inventory-sources"
           role="group"
-          aria-label="Filter by source"
+          attributes={{ "aria-label": "Filter by source" }}
         >
           {Object.entries(sources).map(([id, label]) => (
             <button
               type="button"
               className={id === "all" ? "btn selected" : "btn"}
               dataset={{ source: id }}
-              aria-pressed={id === "all" ? "true" : "false"}
+              attributes={{ "aria-pressed": id === "all" ? "true" : "false" }}
               onclick={() => this.selectSource(id)}
             >
               {label}

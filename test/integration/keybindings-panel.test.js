@@ -61,6 +61,13 @@ describe("KeybindingsPanel", function () {
   });
 
   it("uses accessible buttons for panel and row actions", () => {
+    assert.equal(panel.refs.sourceFilters.getAttribute("role"), "group");
+    assert.equal(
+      panel.refs.sourceFilters.getAttribute("aria-label"),
+      "Filter keybindings by source",
+    );
+    assert.equal(panel.refs.resultStatus.getAttribute("role"), "status");
+    assert.equal(panel.refs.resultStatus.getAttribute("aria-live"), "polite");
     assert.equal(panel.refs.openKeymapButton.tagName, "BUTTON");
     assert.equal(panel.refs.resolverButton.tagName, "BUTTON");
     assert.equal(

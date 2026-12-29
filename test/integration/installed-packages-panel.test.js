@@ -37,6 +37,15 @@ describe("InstalledPackagesPanel", function () {
       const getInstalledResult = Promise.resolve(fixture.installed);
       t.mock.method(fixture.packageManager, "getInstalled", () => getInstalledResult);
       fixture.panel = new InstalledPackagesPanel(settingsView, fixture.packageManager);
+      assert.equal(fixture.panel.refs.sources.getAttribute("aria-label"), "Filter by source");
+      assert.equal(
+        fixture.panel.refs.sources.querySelector("[data-source=all]").getAttribute("aria-pressed"),
+        "true",
+      );
+      assert.equal(
+        fixture.panel.element.querySelector(".section-heading-refresh").getAttribute("aria-label"),
+        "Refresh installed " + fixture.panel.kind,
+      );
       fixture.panel.refs.filterEditor.setText("user-");
       tick(fixture.panel.refs.filterEditor.getBuffer().stoppedChangingDelay);
 

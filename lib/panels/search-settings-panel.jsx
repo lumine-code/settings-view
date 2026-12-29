@@ -148,7 +148,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
                 ref="clearButton"
                 type="button"
                 className="btn btn-default close-icon icon icon-x search-settings-clear native-key-bindings"
-                aria-label="Clear settings search"
+                attributes={{ "aria-label": "Clear settings search" }}
                 title="Clear search"
               />
             </div>
@@ -158,7 +158,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
                 ref="filterGroup"
                 className="btn-group search-settings-filters"
                 role="group"
-                aria-label="Filter settings by category"
+                attributes={{ "aria-label": "Filter settings by category" }}
               >
                 <button ref="allFilter" type="button" className="btn selected">
                   All Categories
@@ -180,7 +180,7 @@ module.exports = class SearchSettingsPanel extends CollapsibleSectionPanel {
               ref="searchStatus"
               className="search-settings-status text-subtle"
               role="status"
-              aria-live="polite"
+              attributes={{ "aria-live": "polite" }}
             />
 
             <section ref="recentSection" className="sub-section search-results">

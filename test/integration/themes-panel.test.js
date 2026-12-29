@@ -55,6 +55,10 @@ describe("ThemesPanel", function () {
       ["Themes", "Installed Themes"],
     );
     assert.equal(chapters[0].querySelectorAll(".themes-picker-item").length, 6);
+    const buttons = chapters[0].querySelectorAll(".active-theme-settings");
+    assert.ok(buttons.length > 0);
+    for (const button of buttons)
+      assert.match(button.getAttribute("aria-label"), / theme settings$/);
     for (const mode of ["light", "dark"]) {
       const pair = chapters[0].querySelector(`[data-setting-key="theme.${mode}"]`);
       assert.deepEqual(

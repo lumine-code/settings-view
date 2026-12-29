@@ -44,7 +44,7 @@ module.exports = class WindowsIntegration {
                       <input
                         ref="fileHandlerCheckbox"
                         id="system.windows.file-handler"
-                        aria-labelledby="system.windows.file-handler-title"
+                        attributes={{ "aria-labelledby": "system.windows.file-handler-title" }}
                         className="input-checkbox"
                         type="checkbox"
                         onclick={(e) => {
@@ -67,7 +67,7 @@ module.exports = class WindowsIntegration {
                       <input
                         ref="fileContextMenuCheckbox"
                         id="system.windows.shell-menu-files"
-                        aria-labelledby="system.windows.shell-menu-files-title"
+                        attributes={{ "aria-labelledby": "system.windows.shell-menu-files-title" }}
                         className="input-checkbox"
                         type="checkbox"
                         onclick={(e) => {
@@ -90,7 +90,9 @@ module.exports = class WindowsIntegration {
                       <input
                         ref="folderContextMenuCheckbox"
                         id="system.windows.shell-menu-folders"
-                        aria-labelledby="system.windows.shell-menu-folders-title"
+                        attributes={{
+                          "aria-labelledby": "system.windows.shell-menu-folders-title",
+                        }}
                         className="input-checkbox"
                         type="checkbox"
                         onclick={(e) => {

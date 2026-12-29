@@ -144,7 +144,7 @@ module.exports = class ThemesPanel extends InventoryPanel {
                     "btn btn-default icon icon-gear active-theme-settings native-key-bindings " +
                     icon
                   }
-                  aria-label={label + " " + type + " theme settings"}
+                  attributes={{ "aria-label": label + " " + type + " theme settings" }}
                   onclick={this.didClickThemeSettings.bind(this, menu)}
                 />
               </div>

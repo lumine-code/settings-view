@@ -31,11 +31,6 @@ module.exports = class KeybindingsPanel {
     etch.initialize(this);
 
     this.refs.searchEditor.element.setAttribute("aria-label", "Search keybindings");
-    this.refs.clearSearchButton.setAttribute("aria-label", "Clear keybindings search");
-    this.refs.sourceFilters.setAttribute("role", "group");
-    this.refs.sourceFilters.setAttribute("aria-label", "Filter keybindings by source");
-    this.refs.resultStatus.setAttribute("role", "status");
-    this.refs.resultStatus.setAttribute("aria-live", "polite");
     this.sourceFilterButtons = {
       all: this.refs.allSourceFilter,
       user: this.refs.userSourceFilter,
@@ -141,7 +136,7 @@ module.exports = class KeybindingsPanel {
               ref="clearSearchButton"
               type="button"
               className="btn btn-default close-icon icon icon-x native-key-bindings"
-              aria-label="Clear keybindings search"
+              attributes={{ "aria-label": "Clear keybindings search" }}
               title="Clear search"
             />
           </div>
@@ -150,7 +145,7 @@ module.exports = class KeybindingsPanel {
             ref="sourceFilters"
             className="btn-group keybindings-source-filters"
             role="group"
-            aria-label="Filter keybindings by source"
+            attributes={{ "aria-label": "Filter keybindings by source" }}
           >
             <button ref="allSourceFilter" type="button" className="btn selected">
               All
@@ -170,7 +165,7 @@ module.exports = class KeybindingsPanel {
             ref="resultStatus"
             className="keybindings-result-status text-subtle"
             role="status"
-            aria-live="polite"
+            attributes={{ "aria-live": "polite" }}
           />
           <div
             ref="emptyState"

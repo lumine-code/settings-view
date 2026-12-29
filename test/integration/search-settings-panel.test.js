@@ -28,6 +28,13 @@ describe("SearchSettingsPanel", () => {
     scopeContext.setTarget("global");
   });
 
+  it("labels the search controls and announces the result count", () => {
+    const { clearButton, filterGroup, searchStatus } = searchSettingsPanel.refs;
+    assert.equal(clearButton.getAttribute("aria-label"), "Clear settings search");
+    assert.equal(filterGroup.getAttribute("aria-label"), "Filter settings by category");
+    assert.equal(searchStatus.getAttribute("aria-live"), "polite");
+  });
+
   describe("handleSettingsString", () => {
     it("handles null values", () => {
       assert.equal(searchSettingsPanel.handleSettingsString(null), "");
