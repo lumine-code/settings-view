@@ -1,5 +1,6 @@
 /** @jsx etch.dom */
 const etch = require("@lumine-code/etch");
+const { Disposable } = require("lumine");
 const InventoryPanel = require("./inventory-panel");
 const PanelRefresh = require("../controls/panel-refresh");
 const { packageOrigin } = require("../utils");
@@ -22,6 +23,7 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
       this.displayPackageUpdates(this.availableUpdates);
     });
     this.disposables.add(
+      new Disposable(() => this.packageLoad?.abort()),
       this.updatesRefresh,
       this.packageManager.onDidChangeAvailableUpdates((updates) => {
         this.availableUpdates = updates;
@@ -73,10 +75,11 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
   loadPackages() {
     if (this.destroyed) return;
     this.startLoading();
-    const requestGeneration = (this.packageLoadRequestGeneration || 0) + 1;
-    this.packageLoadRequestGeneration = requestGeneration;
-    const isCurrent = () =>
-      !this.destroyed && requestGeneration === this.packageLoadRequestGeneration;
+    const previous = this.packageLoad;
+    const { signal } = (this.packageLoad = new AbortController());
+    previous?.abort();
+    const isCurrent = () => !this.destroyed && !signal.aborted;
+    if (!isCurrent()) return;
     const reportError = (error) => {
       if (isCurrent()) console.error(error.message, error.stack);
     };
@@ -90,7 +93,7 @@ module.exports = class InstalledPackagesPanel extends InventoryPanel {
       .catch(reportError);
 
     return this.packageManager
-      .getInstalled()
+      .getInstalled({ inspectPackageLinks: true, signal })
       .then((packages) => {
         if (!isCurrent()) return;
         this.publish(packages);

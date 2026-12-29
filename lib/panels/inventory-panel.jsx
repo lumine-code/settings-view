@@ -7,6 +7,7 @@ const PanelRefresh = require("../controls/panel-refresh");
 const PackageCard = require("../packages/package-card");
 const readInput = require("../settings/read-input");
 const {
+  inventoryLinkTarget,
   loadingDelay,
   ownerFromRepository,
   packageComparatorAscending,
@@ -140,7 +141,9 @@ module.exports = class InventoryPanel {
   }
 
   createPackageCard(pack) {
-    return new PackageCard({ ...pack }, this.settingsView, this.packageManager, {
+    const { [inventoryLinkTarget]: linkTarget, ...record } = pack;
+    return new PackageCard(record, this.settingsView, this.packageManager, {
+      linkTarget,
       back: this.themes ? "Themes" : "Packages",
       sourceLabel: sources[pack.tier],
     });

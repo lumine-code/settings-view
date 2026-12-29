@@ -5,7 +5,7 @@ const etch = require("@lumine-code/etch");
 const BadgeView = require("../controls/badge-view");
 const { SelectBox } = require("../controls/select-box");
 const fs = require("fs");
-const semver = require("semver");
+const semver = require("../catalog/semver");
 
 const {
   loadingDelay,
@@ -77,7 +77,7 @@ module.exports = class PackageCard {
     this.handlePackageEvents();
     this.handleButtonEvents(options);
     this.loadCachedMetadata();
-    this.addBadges();
+    this.addBadges(options.linkTarget);
 
     this.hasCompatibleVersion = true;
 
@@ -942,9 +942,9 @@ module.exports = class PackageCard {
     }
   }
 
-  addBadges() {
+  addBadges(linkTarget) {
     this.badgeViews = [];
-    const badges = this.statusBadges();
+    const badges = this.statusBadges(linkTarget);
     if (Array.isArray(this.pack.badges)) {
       // This safety check is especially needed, as any cached package
       // data will not contain the badges field
@@ -969,7 +969,7 @@ module.exports = class PackageCard {
   // own colour rather than sharing a severity with the others: the colour is
   // what a dot is recognised by, and it means the same thing on every card, in
   // every theme. Each dot carries its details in a hover tooltip.
-  statusBadges() {
+  statusBadges(linkTarget) {
     const badges = [];
     if (this.pack.status === "error") {
       badges.push({
@@ -1009,7 +1009,7 @@ module.exports = class PackageCard {
     }
     const sourceCheckoutBadge = this.sourceCheckoutBadge();
     if (sourceCheckoutBadge) badges.push(sourceCheckoutBadge);
-    const symlinkBadge = this.symlinkBadge();
+    const symlinkBadge = this.symlinkBadge(linkTarget);
     if (symlinkBadge) badges.push(symlinkBadge);
     return badges;
   }
@@ -1030,15 +1030,20 @@ module.exports = class PackageCard {
   // A dot for a package whose install directory is a symbolic link — a
   // development install pointing at a working copy elsewhere. The tooltip
   // names the link's target.
-  symlinkBadge() {
-    const linkPath = this.installedPackagePath();
-    if (!linkPath) return null;
-    try {
-      if (!fs.lstatSync(linkPath).isSymbolicLink()) return null;
-      return { type: "symlink", title: "Installed as symlink", text: fs.realpathSync(linkPath) };
-    } catch {
-      return null;
+  symlinkBadge(target) {
+    // Only the first render of an installed card has a fresh inventory
+    // snapshot. A later lifecycle event must inspect its current directory.
+    if (target === undefined) {
+      const linkPath = this.installedPackagePath();
+      if (!linkPath) return null;
+      try {
+        if (!fs.lstatSync(linkPath).isSymbolicLink()) return null;
+        target = fs.realpathSync.native(linkPath);
+      } catch {
+        return null;
+      }
     }
+    return target ? { type: "symlink", title: "Installed as symlink", text: target } : null;
   }
 
   // The directory the installed package occupies — the symlink itself for
@@ -1235,6 +1240,7 @@ module.exports = class PackageCard {
       this.newSha = this.pack.latestSha;
     }
     if (
+      metadata.version !== this.pack.version &&
       semver.valid(metadata.version) &&
       semver.valid(this.pack.version) &&
       semver.gt(this.pack.version, metadata.version)
@@ -1451,9 +1457,14 @@ module.exports = class PackageCard {
     );
 
     this.disposables.add(
-      lumine.config.onDidChange("core.disabledPackages", () => {
+      lumine.config.onDidChange("core.disabledPackages", ({ oldValue, newValue }) => {
+        if (
+          Array.isArray(oldValue) &&
+          Array.isArray(newValue) &&
+          oldValue.includes(this.pack.name) === newValue.includes(this.pack.name)
+        )
+          return;
         this.updateDisabledState();
-        this.refreshBadges();
       }),
     );
 
