@@ -111,7 +111,7 @@
     "SettingsView": "createSettingsView"
   },
   "dependencies": {
-    "@lumine-code/etch": "github:lumine-code/etch#d52f792feb979710065c718a25ddbf8006d349c2",
+    "@lumine-code/etch": "github:lumine-code/etch#fe98a8fde74ce6a0e4b2f18705d45210f9cdaec3",
     "@lumine-code/season": "github:lumine-code/season#ec9d4ba281e215e6bfad642ae8b3ad496b8bae5e",
     "jsonc-parser": "^3.3.1",
     "semver": "^7.8.6"
