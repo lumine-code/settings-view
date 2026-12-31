@@ -296,7 +296,13 @@
         opacity: 1; /* override disabled style */
         background-image: linear-gradient(to right, transparent 50%, hsla(0, 0%, 0%, 0.15) 50%);
         background-size: 10px 100%;
-        -webkit-animation: available-package-is-installing 0.5s linear infinite;
+        /* Moving a background repaints the button on every frame. Pulse
+           its icon once and keep the stripes until the operation ends. */
+        @media (prefers-reduced-motion: no-preference) {
+          &::before {
+            animation: settings-view-pulse 320ms ease-in-out;
+          }
+        }
       }
 
       .status-indicator {
@@ -304,7 +310,6 @@
         width: calc(var(--ui-spacing) / 2);
         min-width: 4px;
         pointer-events: none;
-        transition: background 0.4s;
         background: var(--background-color-success);
         &.is-disabled {
           background: var(--background-color-warning);
@@ -340,28 +345,5 @@
   /* Remove hover styles if it's in a detail view */
   .package-detail .package-card:hover {
     background-color: var(--package-card-background-color);
-  }
-}
-
-@-webkit-keyframes available-package-is-installing {
-  100% {
-    background-position: -10px 0px;
-  }
-}
-
-/* Respect reduced motion while retaining visible status indicators. */
-@media (prefers-reduced-motion: reduce) {
-  .settings-view
-    .package-card
-    .meta-controls
-    :is(
-      .install-button.is-installing,
-      .replace-button.is-installing,
-      .uninstall-button.is-uninstalling
-    ) {
-    animation: none;
-  }
-  .settings-view .package-card .meta-controls .status-indicator {
-    transition: none;
   }
 }

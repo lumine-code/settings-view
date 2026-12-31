@@ -3,6 +3,52 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("Settings input theme roles", () => {
+  it("keeps install stripes stationary and reserves spinning for a visible version request", () => {
+    const sheets = ["catalog-sources.css", "package-card.css"].map((file) =>
+      lumine.themes.requireStylesheet(path.join(__dirname, "../../styles", file)),
+    );
+    const host = document.createElement("div");
+    host.className = "settings-view";
+    host.innerHTML = `
+      <div class="catalog-source-actions">
+        <button class="btn icon icon-sync is-checking">Fetch</button>
+      </div>
+      <div class="package-card">
+        <span class="package-version-spinner hidden"></span>
+        <div class="meta-controls">
+          <button class="btn icon icon-cloud-download install-button is-installing" disabled>Install</button>
+          <button class="btn icon icon-sync replace-button is-installing" disabled>Replace</button>
+          <button class="btn icon icon-trashcan uninstall-button is-uninstalling" disabled>Uninstall</button>
+        </div>
+      </div>`;
+    globalThis.attachToDOM(host);
+    try {
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for (const button of host.querySelectorAll("button")) {
+        const style = getComputedStyle(button);
+        assert.equal(style.animationName, "none");
+        if (button.disabled) assert.match(style.backgroundImage, /linear-gradient/);
+        const icon = getComputedStyle(button, "::before");
+        assert.equal(icon.animationName, reduced ? "none" : "settings-view-pulse");
+        assert.equal(icon.animationIterationCount, "1");
+        button.classList.remove("is-checking", "is-installing", "is-uninstalling");
+        assert.equal(getComputedStyle(button, "::before").animationName, "none");
+      }
+      const spinner = host.querySelector(".package-version-spinner");
+      assert.equal(getComputedStyle(spinner).animationName, "none");
+      spinner.classList.remove("hidden");
+      assert.equal(
+        getComputedStyle(spinner).animationName,
+        reduced ? "none" : "settings-view-spin",
+      );
+      spinner.classList.add("hidden");
+      assert.equal(getComputedStyle(spinner).animationName, "none");
+    } finally {
+      host.remove();
+      for (const sheet of sheets) sheet.dispose();
+    }
+  });
+
   it("lets a theme paint unchecked, checked and mixed setting checkboxes", () => {
     const sheets = ["settings-view.css", "ui-contract.css"].map((file) =>
       lumine.themes.requireStylesheet(path.join(__dirname, "../../spec", "../styles", file)),

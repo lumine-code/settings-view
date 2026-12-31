@@ -48,27 +48,11 @@
   gap: var(--ui-spacing);
 }
 
-/* Icon-only button, pushed to the right of the filter group; it wraps onto its
-   own line when the search row runs out of width. */
-.settings-view .search-container .check-updates-button {
-  flex: 0 0 auto;
-  width: 32px;
-  padding-left: 0;
-  padding-right: 0;
-  margin: calc(var(--ui-spacing) / 2);
-  margin-left: auto;
-}
-
-.settings-view .search-container .check-updates-button::before {
-  margin-right: 0;
-}
-
-.settings-view .search-container .check-updates-button.is-checking {
-  pointer-events: none;
-}
-
-.settings-view .search-container .check-updates-button.is-checking::before {
-  animation: settings-view-pulse 1s ease-in-out infinite;
+/* Fetch has a live progress line and Cancel button throughout the request. */
+@media (prefers-reduced-motion: no-preference) {
+  .settings-view .catalog-source-actions .is-checking::before {
+    animation: settings-view-pulse 320ms ease-in-out;
+  }
 }
 
 .settings-view .catalog-progress {
@@ -113,7 +97,11 @@
   border: 2px solid var(--text-color-subtle);
   border-top-color: transparent;
   border-radius: 50%;
-  animation: settings-view-spin 0.7s linear infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(.hidden) {
+      animation: settings-view-spin 0.7s linear infinite;
+    }
+  }
 }
 
 /* The bundled card that is currently overridden by an installed copy is
@@ -164,13 +152,5 @@
 @keyframes settings-view-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-/* Respect reduced motion while retaining visible status indicators. */
-@media (prefers-reduced-motion: reduce) {
-  .settings-view .search-container .check-updates-button.is-checking::before,
-  .settings-view .package-version-spinner {
-    animation: none;
   }
 }
