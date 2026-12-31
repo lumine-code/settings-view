@@ -39,7 +39,7 @@ describe("settings-view native opening", () => {
   it("uses native loading for ordinary URI opens and shares the current constructor", async (t) => {
     t.mock.method(main, "importSettingsRuntime");
     const view = await lumine.workspace.open("lumine://config/core");
-    const SettingsView = require(path.join(pack.path, "lib/settings-view.jsx"));
+    const SettingsView = require(path.join(pack.path, "lib/settings-view.js"));
     assert.equal(view instanceof SettingsView, true);
     assert.equal(main.importSettingsRuntime.mock.callCount(), 1);
   });
@@ -79,7 +79,7 @@ describe("settings-view native opening", () => {
     assert.equal(await pending, undefined);
     assert.equal(retired.createSettingsView.mock.callCount(), 0);
     const view = await main.openSettingsView("lumine://config/editor");
-    const SettingsView = require(path.join(pack.path, "lib/settings-view.jsx"));
+    const SettingsView = require(path.join(pack.path, "lib/settings-view.js"));
     assert.equal(view instanceof SettingsView, true);
   });
 
