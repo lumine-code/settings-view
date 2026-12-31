@@ -30,6 +30,27 @@ describe("Settings input budgets", () => {
     });
   }
 
+  it("updates a shared selector once and clears the previous accessible name", async (t) => {
+    const { SelectBox } = require("../../lib/controls/select-box");
+    const items = [
+      { value: "day", label: "Light" },
+      { value: "night", label: "Dark" },
+    ];
+    const menu = own(new SelectBox({ items, value: "day", ariaLabel: "Theme" }));
+    globalThis.attachToDOM(menu.element);
+    const button = menu.controller.element;
+    assert.equal(button.getAttribute("aria-label"), "Theme");
+    const select = t.mock.method(menu.controller, "setValue");
+    await menu.update({ items, value: "night" });
+    assert.equal(button.getAttribute("aria-label"), null);
+    assert.equal(button.textContent, "Dark");
+    assert.equal(menu.value, "night");
+    assert.equal(select.mock.callCount(), 0, "setItems already selected the value");
+    await menu.update({ items, value: "night", ariaLabel: "Mode", disabled: true });
+    assert.equal(button.getAttribute("aria-label"), "Mode");
+    assert.equal(button.disabled, true);
+  });
+
   it("checks query metadata, displays a recoverable message and preserves the complete draft", (t) => {
     const readInput = require("../../lib/settings/read-input"),
       editor = own(lumine.workspace.buildTextEditor({ mini: true }));
