@@ -4,6 +4,7 @@ const etch = require("@lumine-code/etch");
 const { CompositeDisposable, Disposable, Emitter } = require("lumine");
 
 const trackChapters = require("./controls/chapter-navigation");
+const PanelRefresh = require("./controls/panel-refresh");
 const { panels, byId, routes, destination } = require("./navigation");
 let PackageDetailView;
 const notifyPackageError = require("./notify-error");
@@ -60,6 +61,10 @@ module.exports = class SettingsView {
     etch.initialize(this);
     this.emitter = new Emitter();
     this.disposables = new CompositeDisposable(this.emitter);
+    // Keep the retained root out of focus navigation. The pane delegates
+    // focus to a control inside the current section when revealing the tab.
+    this.element.focus = () => this.focusActivePanel();
+    this.disposables.add(new Disposable(() => delete this.element.focus));
     this.disposables.add(
       scopeContext.onDidChange((selector) => {
         const oldURI = this.uri;
@@ -100,7 +105,8 @@ module.exports = class SettingsView {
 
     // Renderer events can reach several paints before Node's next tick.
     // Keep the opener's synchronous panel selection ahead of construction.
-    queueMicrotask(() => this.initializePanels());
+    const previousFocus = this.element.ownerDocument.activeElement;
+    queueMicrotask(() => this.initializePanels(previousFocus));
   }
 
   update() {}
@@ -123,7 +129,10 @@ module.exports = class SettingsView {
 
   render() {
     return (
-      <div className="settings-view pane-item" dataset={{ scrollbarKind: "panel" }} tabIndex="-1">
+      <div
+        className="settings-view pane-item"
+        dataset={{ scrollbarKind: "panel", retainPaneLayout: "" }}
+      >
         <div className="settings-navigation" ref="navigation">
           <div
             className="config-shortcuts"
@@ -227,10 +236,28 @@ module.exports = class SettingsView {
     lumine.commands.dispatch(lumine.views.getView(lumine.workspace), command);
   }
 
-  initializePanels() {
+  initializePanels(previousFocus = this.element.ownerDocument.activeElement) {
     if (this.destroyed || this.panelsInitialized) return;
     this.panelsInitialized = true;
+    this.initializing = true;
+    try {
+      this.createPanels();
+    } finally {
+      this.initializing = false;
+    }
 
+    // A later click in another pane wins over the deferred initialization.
+    const { activeElement, body } = this.element.ownerDocument;
+    if (
+      this.element.isConnected &&
+      (activeElement === previousFocus ||
+        activeElement === body ||
+        activeElement === this.element.closest("lumine-pane"))
+    )
+      this.focusActivePanel();
+  }
+
+  createPanels() {
     const clickHandler = (event) => {
       const target = event.target.closest(".panels-menu li a");
       if (target) {
@@ -242,14 +269,6 @@ module.exports = class SettingsView {
     this.element.addEventListener("click", clickHandler);
     this.disposables.add(
       new Disposable(() => this.element.removeEventListener("click", clickHandler)),
-    );
-
-    const focusHandler = () => {
-      this.focusActivePanel();
-    };
-    this.element.addEventListener("focus", focusHandler);
-    this.disposables.add(
-      new Disposable(() => this.element.removeEventListener("focus", focusHandler)),
     );
 
     for (const panel of panels) {
@@ -286,17 +305,6 @@ module.exports = class SettingsView {
     if (!this.activePanel) {
       // Default to the Search panel when it is available, otherwise Core.
       this.showPanel(this.panelCreateCallbacks["Search"] ? "Search" : "Core");
-    }
-
-    if (
-      this.element.ownerDocument.body.contains(this.element) &&
-      !this.refs.panels.contains(this.element.ownerDocument.activeElement)
-    ) {
-      // Panels are initialized asynchronously. Their first `focus()` call can
-      // therefore happen before the view is attached, where the browser drops
-      // it. Restore focus once attachment is certain so keyboard scrolling is
-      // available immediately after opening Settings.
-      this.focusActivePanel();
     }
   }
 
@@ -449,6 +457,7 @@ module.exports = class SettingsView {
   }
 
   focusActivePanel() {
+    if (this.destroyed || this.initializing || PanelRefresh.hidden(this.element)) return;
     // Delegate to the panel rather than focusing its element: a panel that owns
     // a search or filter editor puts focus there, and focusing the scroll
     // container here would take it straight back off again. Every panel defines
@@ -460,8 +469,16 @@ module.exports = class SettingsView {
       // sits at its top: without this the browser would scroll it into view and
       // throw away where the user was reading.
       const scrollTop = panel.scrollPosition ?? panel.element.scrollTop;
+      const scrollLeft = panel.element.scrollLeft;
       panel.focus();
+      if (
+        this.destroyed ||
+        PanelRefresh.hidden(this.element) ||
+        panel !== this.panelsByName[this.activePanel?.name]
+      )
+        return;
       panel.element.scrollTop = scrollTop;
+      if (panel.element.scrollLeft !== scrollLeft) panel.element.scrollLeft = scrollLeft;
       delete panel.scrollPosition;
       return;
     }
@@ -505,7 +522,7 @@ module.exports = class SettingsView {
       if (name === "System" && options?.uri?.includes("/uri-handling")) previous.revealURI?.();
       return;
     }
-    if (previous && this.element.style.display !== "none") {
+    if (previous && !PanelRefresh.hidden(this.element)) {
       lumine.scrollbars.interrupt?.(previous.element);
       previous.scrollPosition = previous.element.scrollTop;
     }
@@ -559,8 +576,15 @@ module.exports = class SettingsView {
 
     this.showPanel(panelName, options);
     const owner = this.activePanel;
+    const focused = this.element.ownerDocument.activeElement;
     process.nextTick(() => {
-      if (!this.destroyed && owner === this.activePanel && owner?.name === panelName)
+      if (
+        !this.destroyed &&
+        owner === this.activePanel &&
+        owner?.name === panelName &&
+        !PanelRefresh.hidden(this.element) &&
+        this.element.ownerDocument.activeElement === focused
+      )
         this.revealSetting(path);
     });
     return saving;
@@ -752,7 +776,7 @@ module.exports = class SettingsView {
     }
     this.showNavigation(name, panel.element);
     panel.show();
-    panel.focus();
+    if (!this.initializing && !PanelRefresh.hidden(this.element)) panel.focus();
   }
 
   setActivePanel(name, options = {}) {
@@ -760,7 +784,7 @@ module.exports = class SettingsView {
     this.activePanel = { name, options };
 
     const panel = this.panelsByName[name];
-    if (panel && panel.scrollPosition != null && this.element.style.display !== "none") {
+    if (panel && panel.scrollPosition != null && !PanelRefresh.hidden(this.element)) {
       panel.element.scrollTop = panel.scrollPosition;
       delete panel.scrollPosition;
     }

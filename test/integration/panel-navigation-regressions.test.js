@@ -59,6 +59,22 @@ describe("Settings panel navigation", () => {
     assert.equal(port.classList.contains("lumine-scrollport-gutter"), false);
   });
 
+  it("keeps a later focus choice while the first panel is still being initialized", async (t) => {
+    const SettingsView = requireActive("./lib/settings-view");
+    const incoming = new SettingsView({ packageManager: view.packageManager });
+    t.after(() => incoming.destroy());
+    incoming.showPanelForURI("lumine://config/editor");
+    globalThis.attachToDOM(incoming.element);
+    const field = document.createElement("input");
+    globalThis.attachToDOM(field);
+    field.focus();
+    assert.ok(document.activeElement === field, "the newer input owns focus");
+    await Promise.resolve();
+    assert.equal(incoming.activePanel?.name, "Editor");
+    assert.ok(incoming.refs.panels.querySelector(".settings-chapter"));
+    assert.ok(document.activeElement === field, "panel initialization left focus alone");
+  });
+
   it("includes the space between stacked shortcut cards in the measured row height", async (t) => {
     const keys = rows(900);
     t.mock.method(lumine.keymaps, "getKeyBindings", () => keys.slice());
@@ -329,6 +345,61 @@ describe("Settings panel navigation", () => {
     assert.ok(!matches.includes("editor.fontSize"));
   });
 
+  it("keeps a scrolled settings section inert until its tab returns", async () => {
+    const pane = lumine.workspace.paneForItem(view);
+    const editor = await lumine.workspace.open();
+    pane.activateItem(view);
+    view.showPanel("Editor");
+    const panel = view.panelsByName.Editor.element;
+    await frame();
+    panel.scrollTop = 570;
+    await frame();
+    const top = panel.scrollTop;
+    const title = view.refs.chapterName.textContent;
+    assert.ok(top > 0 && title);
+    pane.activateItem(editor);
+    assert.ok(view.element.hasAttribute("data-pane-layout-inactive"));
+    assert.ok(!view.element.hasAttribute("tabindex"));
+    view.element.focus();
+    panel.focus();
+    assert.ok(editor.getElement().contains(document.activeElement), "the editor kept focus");
+    pane.activateItem(view);
+    assert.ok(!view.element.hasAttribute("data-pane-layout-inactive"));
+    assert.ok(panel.contains(document.activeElement), "the visible section received focus");
+    assert.equal(panel.scrollTop, top);
+    assert.equal(view.refs.chapterName.textContent, title);
+    await frame();
+    assert.equal(panel.scrollTop, top);
+  });
+
+  for (const count of [160, 900]) {
+    it(
+      "defers a pending first batch of " + count + " shortcuts while the tab is covered",
+      async (t) => {
+        const keys = rows(count);
+        t.mock.method(lumine.keymaps, "getKeyBindings", () => keys.slice());
+        const pane = lumine.workspace.paneForItem(view);
+        const editor = await lumine.workspace.open();
+        pane.activateItem(view);
+        view.showPanel("Keybindings");
+        const panel = view.panelsByName.Keybindings;
+        assert.ok(panel.renderNextBatch);
+        pane.activateItem(editor);
+        await frame();
+        await frame();
+        assert.equal(panel.refs.keybindingRows.childElementCount, 0, "no hidden render");
+        pane.activateItem(view);
+        await globalThis.waitForFrames(() => !panel.renderNextBatch);
+        assert.ok(panel.refs.keybindingRows.childElementCount > 0);
+        assert.equal(panel.refs.keybindingsTable.getAttribute("aria-rowcount"), String(count + 1));
+        assert.ok(
+          panel.element.contains(document.activeElement),
+          "the search field received focus",
+        );
+      },
+    );
+  }
+
   it("retires a queued setting reveal after switching away and back to the same section", async (t) => {
     view.showPanel("Editor");
     const reveal = t.mock.method(view, "revealSetting");
@@ -342,6 +413,24 @@ describe("Settings panel navigation", () => {
     await tick();
     await next;
     assert.deepEqual(globalThis.callArgs(reveal), [["editor.tabLength"]]);
+  });
+
+  it("leaves a newer focus and scroll position alone when a setting reveal is pending", async () => {
+    view.showPanel("Editor");
+    const panel = view.panelsByName.Editor.element;
+    await frame();
+    const saving = view.openSetting("editor.fontSize");
+    const field = document.createElement("input");
+    globalThis.attachToDOM(field);
+    field.focus();
+    panel.scrollTop = panel.scrollHeight;
+    const before = panel.scrollTop;
+    assert.ok(before > 0, "the last section is reachable");
+    assert.ok(document.activeElement === field, "the newer input owns focus");
+    await tick();
+    await saving;
+    assert.ok(document.activeElement === field, "the delayed reveal left focus alone");
+    assert.equal(panel.scrollTop, before);
   });
 
   it("keeps an unchanged keymap and its deep scroll position on a hidden reload", async (t) => {

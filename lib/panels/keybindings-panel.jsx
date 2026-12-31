@@ -73,12 +73,16 @@ module.exports = class KeybindingsPanel {
       if (this.keymapsDirty) this.loadKeyBindings();
       else this.filterKeyBindings();
     });
+    // The pane can switch tabs after a frame is queued. A retained pane
+    // keeps its dimensions, so a resize need not restart this batch.
+    this.visibleBatch = new PanelRefresh(this.element, () => this.renderNextBatch?.());
     const reload = () => {
       this.keymapsDirty = true;
       this.refresh.request();
     };
     this.disposables.add(
       this.refresh,
+      this.visibleBatch,
       this.refs.searchEditor.onDidStopChanging(() => {
         if (this.filteredRevision !== this.refs.searchEditor.getBuffer().getTextRevision())
           this.refresh.request();
@@ -371,7 +375,6 @@ module.exports = class KeybindingsPanel {
     this.updateResultState(bindings.length, filterString);
     if (bindings.length > 200) {
       this.renderNextBatch = () => {
-        if (this.element.style.display === "none") return;
         this.renderNextBatch = null;
         this.viewport ??= new ListViewport(this.element, this.refs.keybindingRows, {
           // Narrow layouts stack the five cells, including the copy action.
@@ -445,7 +448,6 @@ module.exports = class KeybindingsPanel {
       while (index < bindings.length) appendBatch();
     } else {
       this.renderNextBatch = () => {
-        if (this.element.style.display === "none") return;
         appendBatch();
         if (index < bindings.length) this.scheduleRenderBatch();
         else this.renderNextBatch = null;
@@ -483,8 +485,12 @@ module.exports = class KeybindingsPanel {
 
   scheduleRenderBatch() {
     if (!this.renderNextBatch) return;
+    this.visibleBatch.cancel();
     if (this.element.style.display === "none") this.renderFrame.cancel();
-    else this.renderFrame.schedule(this.element.ownerDocument.defaultView, this.renderNextBatch);
+    else
+      this.renderFrame.schedule(this.element.ownerDocument.defaultView, () =>
+        this.visibleBatch.request(),
+      );
   }
 
   didAttachToWindow() {
