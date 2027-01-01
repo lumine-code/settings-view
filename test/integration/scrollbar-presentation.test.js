@@ -450,6 +450,31 @@ describe("Settings View panel layout and scrolling", () => {
     }
   });
 
+  it("uses an opaque form background without doubling translucent theme colors", () => {
+    for (const name of ["Core", "Editor"]) {
+      view.showPanel(name);
+      const port = view.panelsByName[name].element;
+      const panel = port.parentElement;
+      const property = "--level-2-color";
+      const context = document
+        .createElement("canvas")
+        .getContext("2d", { willReadFrequently: true });
+      for (const [color, expected] of [
+        ["#f3f5f7", [243, 245, 247, 255]],
+        ["rgb(21 22 23)", [21, 22, 23, 255]],
+        ["rgb(20 30 40 / 70%)", [0, 0, 0, 0]],
+        ["transparent", [0, 0, 0, 0]],
+      ]) {
+        panel.style.setProperty(property, color);
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = getComputedStyle(port).backgroundColor;
+        context.fillRect(0, 0, 1, 1);
+        assert.deepEqual([...context.getImageData(0, 0, 1, 1).data], expected, color);
+      }
+      panel.style.removeProperty(property);
+    }
+  });
+
   it("uses transient overlays without a separator or reserved gutter in the center", (t) => {
     assert.equal(view.element.dataset.scrollbarKind, "panel");
     const panels = view.element.querySelector(".panels > .panels-item");

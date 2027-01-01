@@ -529,6 +529,9 @@
       &:has(> .settings-panel) {
         min-width: 0;
         will-change: scroll-position;
+        /* Let Chromium composite the form without losing subpixel text.
+         Do not paint a translucent panel background twice. */
+        background-color: rgb(from var(--level-2-color) r g b / round(down, alpha, 1));
       }
     }
   }
